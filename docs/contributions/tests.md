@@ -40,6 +40,8 @@ Use the shared `tests/TestCase.php` base class to boot Kirby with the playground
 
 The PHP test environment uses `tests/.plugins` for isolated plugin registration and can load Blueprint Areas as an optional sibling dependency. It restores PHPUnit's error and exception handlers after every Kirby bootstrap.
 
+`RouteActionsTest` refuses static closures as route actions, because Kirby binds every route action to an object.
+
 ## Panel and browser checks
 
 ```bash
