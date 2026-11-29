@@ -1,3 +1,10 @@
+## [2.0.1](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.0...v2.0.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **release:** keep the kirbyup config out of the archive ([7fd49d9](https://github.com/grommasdietz/kirby-proofreader/commit/7fd49d972e4706d55fde01842d4faf0c188b86e7))
+
 # [2.0.0](https://github.com/grommasdietz/kirby-proofreader/compare/v1.14.3...v2.0.0) (2026-11-24)
 
 
