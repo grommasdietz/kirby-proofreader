@@ -54,3 +54,4 @@ src/ export-ignore
 tests/ export-ignore
 tools/ export-ignore
 index.dev.js export-ignore
+kirbyup.config.mjs export-ignore
