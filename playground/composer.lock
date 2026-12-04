@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "3ec2ebf49731936fe63ffed6b0721284",
+    "content-hash": "308ba15044bf849b448366bcb8178f11",
     "packages": [
         {
             "name": "christian-riesen/base32",
@@ -599,137 +599,6 @@
             },
             "time": "2026-11-24T10:52:29+00:00",
             "published-time": "2026-11-24T10:52:34+00:00"
-        },
-        {
-            "name": "grommasdietz/kirby-proofreader",
-            "version": "dev-main",
-            "dist": {
-                "type": "path",
-                "url": "..",
-                "reference": "6ab2018fa45b9ba1c22cbfeddc6d8b42fc227b61"
-            },
-            "require": {
-                "getkirby/composer-installer": "^1.2",
-                "php": "^8.3"
-            },
-            "conflict": {
-                "getkirby/cms": "<6.0 || >=7.0"
-            },
-            "require-dev": {
-                "friendsofphp/php-cs-fixer": "^3.93",
-                "getkirby/cms": "^6.0",
-                "phpunit/phpunit": "^12.5",
-                "vimeo/psalm": "^7.5.0"
-            },
-            "type": "kirby-plugin",
-            "extra": {
-                "kirby": {
-                    "compatible": "^6.0"
-                }
-            },
-            "autoload": {
-                "psr-4": {
-                    "GrommasDietz\\Proofreader\\": "lib/"
-                }
-            },
-            "scripts": {
-                "setup": [
-                    "@php tools/playground-secrets.php",
-                    "composer install -d playground",
-                    "composer install"
-                ],
-                "test": [
-                    "@test:unit",
-                    "@test:integration",
-                    "@test:smoke"
-                ],
-                "test:unit": [
-                    "./vendor/bin/phpunit --testsuite Unit"
-                ],
-                "test:integration": [
-                    "./vendor/bin/phpunit --testsuite Integration"
-                ],
-                "test:smoke": [
-                    "php tests/run.php"
-                ],
-                "test:coverage": [
-                    "./vendor/bin/phpunit --coverage-text"
-                ],
-                "psalm": [
-                    "./vendor/bin/psalm --no-cache --show-info=true"
-                ],
-                "lint": [
-                    "./vendor/bin/php-cs-fixer fix --dry-run --diff"
-                ],
-                "lint:fix": [
-                    "./vendor/bin/php-cs-fixer fix"
-                ],
-                "format": [
-                    "@lint:fix"
-                ],
-                "playground:reset": [
-                    "php tools/reset-playground.php --plugins"
-                ],
-                "playground:seed": [
-                    "php tools/seed-playground.php"
-                ],
-                "release:check": [
-                    "node tools/verify-release-archive.mjs"
-                ],
-                "verify": [
-                    "@verify:composer",
-                    "@lint",
-                    "@psalm",
-                    "@test",
-                    "@notices:check"
-                ],
-                "notices:generate": [
-                    "php tools/generate-third-party-notices.php"
-                ],
-                "post-update-cmd": [
-                    "@notices:generate"
-                ],
-                "update:dev": [
-                    "@composer update phpunit/phpunit vimeo/psalm friendsofphp/php-cs-fixer getkirby/cms --with-all-dependencies"
-                ],
-                "playground:update": [
-                    "@composer --working-dir=playground update --with-all-dependencies"
-                ],
-                "verify:composer": [
-                    "@composer validate --strict --no-check-version",
-                    "@composer check-platform-reqs"
-                ],
-                "notices:check": [
-                    "@notices:generate",
-                    "git diff --exit-code -- THIRD_PARTY_NOTICES.md"
-                ]
-            },
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Grommas Dietz",
-                    "email": "info@grommas-dietz.com",
-                    "homepage": "https://grommas-dietz.com",
-                    "role": "Developer"
-                }
-            ],
-            "description": "Typographic suggestions for Kirby CMS",
-            "keywords": [
-                "kirby",
-                "kirby-cms",
-                "kirby-plugin",
-                "kirby6"
-            ],
-            "support": {
-                "issues": "https://github.com/grommasdietz/kirby-proofreader/issues",
-                "source": "https://github.com/grommasdietz/kirby-proofreader",
-                "docs": "https://github.com/grommasdietz/kirby-proofreader/blob/main/README.md"
-            },
-            "transport-options": {
-                "relative": true
-            }
         },
         {
             "name": "laminas/laminas-escaper",
@@ -2445,9 +2314,7 @@
     ],
     "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "grommasdietz/kirby-proofreader": 20
-    },
+    "stability-flags": [],
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

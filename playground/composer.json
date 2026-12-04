@@ -3,22 +3,11 @@
   "description": "Integration playground for Kirby Proofreader",
   "license": "MIT",
   "prefer-stable": true,
-  "repositories": [
-    {
-      "type": "path",
-      "url": "../",
-      "options": {
-        "versions": {
-          "grommasdietz/kirby-proofreader": "dev-main"
-        }
-      }
-    }
-  ],
   "require": {
-    "php": "^8.3",
-    "grommasdietz/kirby-proofreader": "dev-main",
+    "getkirby/cms": "^6.0",
+    "getkirby/composer-installer": "^1.2",
     "grommasdietz/kirby-hidden-characters": "^3.0",
-    "getkirby/cms": "^6.0"
+    "php": "^8.3"
   },
   "require-dev": {
     "getkirby/cli": "^2.0"
@@ -30,6 +19,14 @@
     "allow-plugins": {
       "getkirby/composer-installer": true,
       "php-http/discovery": true
+    }
+  },
+  "conflict": {
+    "getkirby/cms": "<6.0 || >=7.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "GrommasDietz\\Proofreader\\": "../lib/"
     }
   }
 }
