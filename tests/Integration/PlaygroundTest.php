@@ -6,6 +6,7 @@ namespace GrommasDietz\Proofreader\Tests\Integration;
 
 use GrommasDietz\Proofreader\Tests\TestCase;
 use Kirby\Http\Response;
+use Kirby\Panel\Ui\Button\ViewButton;
 
 final class PlaygroundTest extends TestCase
 {
@@ -19,6 +20,18 @@ final class PlaygroundTest extends TestCase
     public function testPluginRegistersWithKirby(): void
     {
         self::assertNotNull($this->kirby->plugin('grommasdietz/proofreader'));
+    }
+
+    public function testPanelViewButtonReceivesTheConfiguredLabelOption(): void
+    {
+        $this->bootKirby([
+            'options' => ['grommasdietz.proofreader.button.text' => true],
+        ])->impersonate('kirby');
+
+        $button = ViewButton::factory(button: 'proofreader', view: 'page')?->render();
+
+        self::assertSame('k-proofreader-view-button', $button['component'] ?? null);
+        self::assertTrue($button['props']['showText'] ?? false);
     }
 
     public function testHomePageCanBeLoaded(): void

@@ -3,12 +3,11 @@
     variant="filled"
     size="sm"
     :icon="loading ? 'loader' : 'ai-generate-text'"
+    :text="showText ? buttonText : undefined"
     :theme="loading ? 'info' : success ? 'positive' : error ? 'negative' : null"
     :title="$t('panel.button.proofreader')"
     @click="scanAndReview"
-  >
-    <template v-if="showText">{{ buttonText }}</template>
-  </k-button>
+  />
 </template>
 
 <script>

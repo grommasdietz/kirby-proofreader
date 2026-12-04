@@ -29,16 +29,16 @@ App::plugin('grommasdietz/proofreader', [
         // Example: ['phone' => true, 'myCode' => '/\bSKU-\d+/u']
         'protect' => [],
     ],
-    'panel' => [
-        'viewButtons' => [
-            'proofreader' => function (): array {
-                return [
+    'areas' => [
+        'proofreader' => [
+            'buttons' => [
+                'proofreader' => static fn (): array => [
                     'component' => 'k-proofreader-view-button',
                     'props'     => [
                         'showText' => option('grommasdietz.proofreader.button.text', false),
                     ],
-                ];
-            },
+                ],
+            ],
         ],
     ],
     'routes'       => require __DIR__ . '/config/routes.php',

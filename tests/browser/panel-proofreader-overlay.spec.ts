@@ -78,7 +78,17 @@ test.describe("Proofreader review dialog", () => {
     await expect(subtitleInput).toBeVisible();
     await expect(summaryTextarea).toBeVisible();
 
-    await page.locator('[title="Optimize typography"]').first().click();
+    const proofreader = page
+      .locator(".k-view-buttons .k-button-group")
+      .getByRole("button", { name: "Optimize typography" });
+    const { width, height } = await proofreader.evaluate((button) => {
+      const { width, height } = button.getBoundingClientRect();
+      return { width, height };
+    });
+    expect(width).toBe(height);
+    await expect(proofreader.locator(".k-button-text")).toHaveCount(0);
+
+    await proofreader.click();
     await expect(
       page.getByRole("heading", { name: "Review typography suggestions" }),
     ).toBeVisible();
