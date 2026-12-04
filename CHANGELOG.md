@@ -1,3 +1,9 @@
+## [2.0.2](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.1...v2.0.2) (2026-12-04)
+
+### Bug Fixes
+
+* **panel:** restore native proofreader button sizing ([103197b](https://github.com/grommasdietz/kirby-proofreader/commit/103197bf785e604f7b31a9dbd9d514b550c2f8c3))
+
 ## [2.0.1](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.0...v2.0.1) (2026-11-29)
 
 
