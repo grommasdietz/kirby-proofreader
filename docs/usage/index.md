@@ -9,6 +9,10 @@ before field eligibility is checked.
 Title fixes are shown as their own scope, selected by default and saved
 immediately via Kirby's native title action when applied.
 
+Titles that the current user may not change are left out of the review, for
+example with `changeTitle: false` in the blueprint options or in the role
+permissions. The remaining fields are reviewed and saved as usual.
+
 ## Panel Button
 
 Add `proofreader: true` to blueprint `buttons` where the Kirby Panel renders

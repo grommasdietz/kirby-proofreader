@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace GrommasDietz\Proofreader\Tests\Integration;
 
 use GrommasDietz\Proofreader\Tests\TestCase;
+use Kirby\Filesystem\Dir;
 use Kirby\Http\Response;
 use Kirby\Panel\Ui\Button\ViewButton;
 
@@ -78,6 +79,112 @@ final class PlaygroundTest extends TestCase
             if ($page?->version('changes')->exists($language) === true) {
                 $page->version('changes')->delete($language);
             }
+        }
+    }
+
+    public function testProofreaderRouteLeavesTitlesLockedByTheBlueprintAlone(): void
+    {
+        $pageDir = dirname(__DIR__, 2) . '/playground/content/locked-title';
+        $pageContent = $pageDir . '/locked-title.en.txt';
+
+        if (is_dir($pageDir) === false) {
+            mkdir($pageDir, 0777, true);
+        }
+
+        file_put_contents($pageContent, <<<TXT
+Title: Locked title...
+
+----
+
+Subtitle: Open subtitle...
+TXT);
+
+        try {
+            $this->bootKirby([
+                'blueprints' => [
+                    'pages/locked-title' => [
+                        'title'   => 'Locked title',
+                        'options' => ['changeTitle' => false],
+                        'fields'  => ['subtitle' => ['type' => 'text']],
+                    ],
+                ],
+            ]);
+
+            $preview = $this->jsonResponse($this->callProofreaderRoute(
+                'kirby-proofreader/pages/locked-title/optimize',
+                ['preview' => true, 'rules' => ['ellipsis']],
+                'admin@kirby-proofreader.test'
+            ));
+
+            self::assertSame(['subtitle'], array_column($preview['suggestions'], 'field'));
+            self::assertSame(['subtitle'], $preview['changedFields']);
+
+            // Without a field selection and with an explicitly requested title,
+            // the remaining corrections still have to be saved.
+            foreach ([null, ['title', 'subtitle']] as $fields) {
+                $data = $this->jsonResponse($this->callProofreaderRoute(
+                    'kirby-proofreader/pages/locked-title/optimize',
+                    ['preview' => false, 'rules' => ['ellipsis'], 'fields' => $fields],
+                    'admin@kirby-proofreader.test'
+                ));
+                $page = $this->kirby->page('locked-title');
+                $language = $this->kirby->language('en') ?? 'default';
+                $changes = $page?->version('changes');
+
+                self::assertSame('ok', $data['status']);
+                self::assertSame(['subtitle'], $data['changedFields']);
+                self::assertSame('Locked title...', $page?->title()->value());
+                self::assertSame('Locked title...', $changes?->content($language)->get('title')->value());
+                self::assertSame('Open subtitle…', $changes?->content($language)->get('subtitle')->value());
+
+                $changes?->delete($language);
+            }
+        } finally {
+            Dir::remove($pageDir);
+        }
+    }
+
+    public function testProofreaderRouteSkipsTitlesTheUserMayNotChange(): void
+    {
+        $this->bootKirby([
+            'roles' => [
+                ['name' => 'admin'],
+                [
+                    'name'        => 'title-locked',
+                    'permissions' => [
+                        'pages' => ['changeTitle' => false],
+                        'site'  => ['changeTitle' => false],
+                    ],
+                ],
+            ],
+            'users' => [
+                ['email' => 'admin@kirby-proofreader.test', 'role' => 'admin'],
+                ['email' => 'locked@kirby-proofreader.test', 'role' => 'title-locked'],
+            ],
+            'options' => [
+                'grommasdietz.proofreader.rules' => [
+                    'site-title' => [
+                        'callback' => static fn (string $text): string => str_replace('Kirby Playground', 'Kirby test playground', $text),
+                    ],
+                ],
+            ],
+        ]);
+
+        foreach ([
+            'kirby-proofreader/pages/editorial-review/optimize' => 'ellipsis',
+            'kirby-proofreader/site/optimize'                   => 'site-title',
+        ] as $route => $rule) {
+            $body = ['preview' => true, 'rules' => [$rule]];
+            $allowed = $this->jsonResponse($this->callProofreaderRoute($route, $body, 'admin@kirby-proofreader.test'));
+            $locked = $this->jsonResponse($this->callProofreaderRoute($route, $body, 'locked@kirby-proofreader.test'));
+
+            self::assertContains('title', $allowed['changedFields'], $route);
+            self::assertSame(
+                array_values(array_diff($allowed['changedFields'], ['title'])),
+                $locked['changedFields'],
+                $route
+            );
+            self::assertNotContains('title', array_column($locked['suggestions'], 'field'), $route);
         }
     }
 
@@ -581,7 +688,7 @@ TXT);
     /**
      * @param array<string, mixed> $body
      */
-    private function callProofreaderRoute(string $path, array $body): Response
+    private function callProofreaderRoute(string $path, array $body, string $user = 'kirby'): Response
     {
         $this->kirby = $this->kirby->clone([
             'request' => [
@@ -592,7 +699,7 @@ TXT);
                 ],
             ],
         ]);
-        $this->kirby->impersonate('kirby');
+        $this->kirby->impersonate($user);
 
         $response = $this->kirby->call($path, 'POST');
 

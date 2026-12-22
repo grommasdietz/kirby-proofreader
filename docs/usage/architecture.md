@@ -13,7 +13,8 @@ and sends the selected rules and fields back when the editor applies fixes.
 The review dialog keeps title fixes separate from content fields. Content field
 changes are saved to Kirby's changes version. Page and site title changes use
 Kirby's native `changeTitle()` action because titles are not part of the regular
-content changes layer.
+content changes layer. The route checks Kirby's `changeTitle` guard first and
+skips titles the current user may not change.
 
 ## PHP Flow
 

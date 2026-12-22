@@ -91,6 +91,21 @@ $optimizeModel = static function (Page|Site|File|User $model) use (
     $sourceVersion  = $changesVersion->exists($language) ? $changesVersion : $latestVersion;
     $content        = $sourceVersion->content($language)->toArray();
 
+    // A title the user may not change is left out of the review. Kirby's title
+    // action would reject it and keep the other corrections from being saved.
+    if (
+        ($model instanceof Page || $model instanceof Site) &&
+        $model->guards()->isAvailable('changeTitle') === false
+    ) {
+        $fields = is_array($body['fields'] ?? null)
+            ? $body['fields']
+            : array_map('strval', array_keys($content));
+        $body['fields'] = array_filter(
+            $fields,
+            static fn (mixed $field): bool => is_string($field) && strtolower($field) !== 'title'
+        );
+    }
+
     $review = $reviewContent($content, $model->blueprint()->fields(), $body, $ruleLanguage);
     $fixed = $review['fixed'];
     $diffs = $diffFields($content, $fixed);
