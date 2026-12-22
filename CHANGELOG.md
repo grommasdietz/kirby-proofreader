@@ -1,3 +1,9 @@
+## [2.0.3](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.2...v2.0.3) (2026-12-22)
+
+### Bug Fixes
+
+* **panel:** skip title suggestions the user may not change ([9cfaa2f](https://github.com/grommasdietz/kirby-proofreader/commit/9cfaa2f5d378466ddba8594baf18a95576af6c65))
+
 ## [2.0.2](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.1...v2.0.2) (2026-12-04)
 
 ### Bug Fixes
