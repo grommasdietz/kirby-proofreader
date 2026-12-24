@@ -1,3 +1,9 @@
+## [2.0.4](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.3...v2.0.4) (2026-12-24)
+
+### Bug Fixes
+
+* change only what a suggestion shows ([a8d5332](https://github.com/grommasdietz/kirby-proofreader/commit/a8d5332a2c36a45d13a98908d3f932ee76721224))
+
 ## [2.0.3](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.2...v2.0.3) (2026-12-22)
 
 ### Bug Fixes
