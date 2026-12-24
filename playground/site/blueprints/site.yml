@@ -9,12 +9,9 @@ buttons:
 options:
   changeStatus: true
 
-sections:
-  content:
-    type: fields
-    fields:
-      description:
-        label: Description
-        type: textarea
+fields:
+  description:
+    label: Description
+    type: textarea
   pages:
-    type: pages
+    type: pagelist

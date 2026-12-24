@@ -50,6 +50,10 @@ protected-code boundaries keep unrelated quotations separate. HTML rules run
 in the same order as review suggestions. Short paragraph-ending word binding
 remains part of `spaces` and runs against the complete paragraph text.
 
+`lib/Fields.php` walks through the content along the blueprint. The same walk
+fixes the texts and collects the suggestions, so every change an editor saves
+has a suggestion. Values without corrections stay exactly as they are stored.
+
 ## Field Coverage
 
 The plugin processes `text`, `textarea`, `writer`, `list`, `structure`, `entries`,

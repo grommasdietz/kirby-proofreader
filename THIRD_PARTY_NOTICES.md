@@ -1,6 +1,6 @@
 # Third-party notices
 
-Kirby Proofreader uses following third-party dependencies:
+Kirby Proofreader uses the following third-party dependencies:
 
 ---
 

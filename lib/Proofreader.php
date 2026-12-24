@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace GrommasDietz\Proofreader;
 
 use Kirby\Cms\App;
-use Kirby\Blueprint\Blueprint;
-use Kirby\Data\Yaml;
-use Kirby\Toolkit\I18n;
 
 final class Proofreader
 {
@@ -113,42 +110,8 @@ final class Proofreader
         "y\u{0308}" => 'ÿ',
     ];
 
-    /**
-     * Field type formats used by the default traversal. Configured includes
-     * can reuse these formats for custom field names and field types.
-     *
-     * @var array<string, string>
-     */
-    private const FIELD_FORMATS = [
-        'text'      => 'plain',
-        'textarea'  => 'plain',
-        'writer'    => 'html',
-        'list'      => 'html',
-        'structure' => 'structure',
-        'entries'   => 'entries',
-        'blocks'    => 'blocks',
-        'layout'    => 'layout',
-    ];
-
-    /**
-     * @var array<string, string>
-     */
-    private const FIELD_FORMAT_ALIASES = [
-        'plain'     => 'plain',
-        'text'      => 'plain',
-        'textarea'  => 'plain',
-        'html'      => 'html',
-        'writer'    => 'html',
-        'list'      => 'html',
-        'structure' => 'structure',
-        'entries'   => 'entries',
-        'blocks'    => 'blocks',
-        'layout'    => 'layout',
-    ];
-    private const PROTECTED_HTML_TAG_PATTERN = 'code|pre|kbd|samp|script|style|math';
     private const PARAGRAPH_HTML_TAG_PATTERN = 'p|li|h[1-6]|blockquote|figcaption|td|th';
-    private const HTML_BLANK_CONTENT_PATTERN = '(?:[\p{Zs}\t\r\n]|&nbsp;?|&#0*160;?|&#x0*a0;?)*';
-    private const HTML_EMPTY_PARAGRAPH_CONTENT_PATTERN = '(?:[\p{Zs}\t\r\n]|&nbsp;?|&#0*160;?|&#x0*a0;?|<br\b[^>]*>)*';
+    private const HTML_BLANK_PATTERN = '(?:[\p{Zs}\t\r\n]|&nbsp;?|&#0*160;?|&#x0*a0;?)';
 
     /**
      * Words that should never get automatic NBSPs, even in sentence-start or
@@ -875,7 +838,7 @@ final class Proofreader
 
         $html = self::removeEmptyHtmlParagraphs($html);
         $html = self::removeTrailingBreaksFromHtmlParagraphs($html);
-        $html = self::trimHtmlParagraphEndBlanks($html);
+        $html = HtmlText::trim($html, 'p', '/' . self::HTML_BLANK_PATTERN . '+$/iu', true);
 
         return self::removeEmptyHtmlParagraphs($html);
     }
@@ -981,7 +944,7 @@ final class Proofreader
                             $changes[] = ['offset' => $node['offset'], 'length' => $node['length'], 'value' => $fixed];
                         }
 
-                        if (self::containsNonWhitespace($part)) {
+                        if (HtmlText::hasText($part)) {
                             $blockStart = false;
                         }
                         $lastTextCharacter = self::lastNonWhitespaceCharacter($fixed) ?? $lastTextCharacter;
@@ -992,7 +955,8 @@ final class Proofreader
 
                 if ($rule === 'spaces' && !$custom) {
                     $html = HtmlText::transform($html, $language, static fn (string $text, array $nodes): array => self::inlineTypographyChanges($text, $nodes, 'dashSpacing'));
-                    $html = self::fixHtmlParagraphEdgeSpaces($html);
+                    $html = HtmlText::trim($html, self::PARAGRAPH_HTML_TAG_PATTERN, '/^[ \t]+/u');
+                    $html = HtmlText::trim($html, self::PARAGRAPH_HTML_TAG_PATTERN, '/[ \t]+$/u', true);
                     $html = HtmlText::transform($html, $language, static fn (string $text, array $nodes, bool $blockStart, bool $blockEnd): array => $blockEnd ? self::trailingNbspChanges($text) : []);
                 }
             }
@@ -1080,7 +1044,7 @@ final class Proofreader
     private static function removeEmptyHtmlParagraphs(string $html): string
     {
         $result = preg_replace(
-            '/<p\b[^>]*>' . self::HTML_EMPTY_PARAGRAPH_CONTENT_PATTERN . '<\/p>/iu',
+            '/<p\b[^>]*>(?:' . self::HTML_BLANK_PATTERN . '|<br\b[^>]*>)*<\/p>/iu',
             '',
             $html
         );
@@ -1091,8 +1055,8 @@ final class Proofreader
     private static function removeTrailingBreaksFromHtmlParagraphs(string $html): string
     {
         $trailingBreakPattern = '/'
-            . self::HTML_BLANK_CONTENT_PATTERN
-            . '(?:<br\b[^>]*>' . self::HTML_BLANK_CONTENT_PATTERN . ')+(?=<\/p>$)/iu';
+            . self::HTML_BLANK_PATTERN . '*'
+            . '(?:<br\b[^>]*>' . self::HTML_BLANK_PATTERN . '*)+(?=<\/p>$)/iu';
 
         $result = preg_replace_callback(
             '/<p\b[^>]*>.*?<\/p>/isu',
@@ -1101,230 +1065,6 @@ final class Proofreader
         );
 
         return $result ?? $html;
-    }
-
-    private static function trimHtmlParagraphEndBlanks(string $html): string
-    {
-        $parts = HtmlText::split($html);
-
-        if ($parts === false) {
-            return $html;
-        }
-
-        return implode('', self::trimHtmlParagraphEndBlankParts($parts));
-    }
-
-    /**
-     * @param list<string> $parts
-     * @return list<string>
-     */
-    private static function trimHtmlParagraphEndBlankParts(array $parts): array
-    {
-        $atParagraphEnd = false;
-        $skipDepth = 0;
-
-        for ($index = count($parts) - 1; $index >= 0; $index--) {
-            $part = $parts[$index];
-
-            if (str_starts_with($part, '<')) {
-                if (self::isOpeningHtmlTag($part, self::PROTECTED_HTML_TAG_PATTERN)) {
-                    $skipDepth = max(0, $skipDepth - 1);
-                    continue;
-                }
-
-                if ($skipDepth > 0) {
-                    continue;
-                }
-
-                if (self::isClosingHtmlTag($part, 'p')) {
-                    $atParagraphEnd = true;
-                    continue;
-                }
-
-                if (self::isOpeningHtmlTag($part, 'p')) {
-                    $atParagraphEnd = false;
-                    continue;
-                }
-
-                if (self::isClosingHtmlTag($part, self::PROTECTED_HTML_TAG_PATTERN)) {
-                    if ($atParagraphEnd === true) {
-                        $atParagraphEnd = false;
-                    }
-
-                    if (self::isSelfClosingHtmlTag($part) === false) {
-                        $skipDepth++;
-                    }
-                }
-
-                continue;
-            }
-
-            if ($skipDepth > 0 || $atParagraphEnd === false) {
-                continue;
-            }
-
-            $parts[$index] = preg_replace(
-                '/(?:[\p{Zs}\t\r\n]|&nbsp;?|&#0*160;?|&#x0*a0;?)+$/iu',
-                '',
-                $part
-            ) ?? $part;
-
-            if (self::containsNonWhitespace($parts[$index])) {
-                $atParagraphEnd = false;
-            }
-        }
-
-        return $parts;
-    }
-
-    private static function fixHtmlParagraphEdgeSpaces(string $html): string
-    {
-        $parts = HtmlText::split($html);
-
-        if ($parts === false) {
-            return $html;
-        }
-
-        return implode('', self::trimHtmlParagraphEndSpaces(
-            self::trimHtmlParagraphStartSpaces($parts)
-        ));
-    }
-
-    /**
-     * @param list<string> $parts
-     * @return list<string>
-     */
-    private static function trimHtmlParagraphStartSpaces(array $parts): array
-    {
-        $atParagraphStart = false;
-        $skipDepth = 0;
-
-        foreach ($parts as $index => $part) {
-            if (str_starts_with($part, '<')) {
-                if (self::isClosingHtmlTag($part, self::PROTECTED_HTML_TAG_PATTERN)) {
-                    $skipDepth = max(0, $skipDepth - 1);
-                    continue;
-                }
-
-                if ($skipDepth > 0) {
-                    continue;
-                }
-
-                if (self::isOpeningHtmlTag($part, self::PARAGRAPH_HTML_TAG_PATTERN)) {
-                    $atParagraphStart = true;
-                    continue;
-                }
-
-                if (self::isClosingHtmlTag($part, self::PARAGRAPH_HTML_TAG_PATTERN)) {
-                    $atParagraphStart = false;
-                    continue;
-                }
-
-                if (self::isOpeningHtmlTag($part, self::PROTECTED_HTML_TAG_PATTERN)) {
-                    if ($atParagraphStart === true) {
-                        $atParagraphStart = false;
-                    }
-
-                    if (self::isSelfClosingHtmlTag($part) === false) {
-                        $skipDepth++;
-                    }
-                }
-
-                continue;
-            }
-
-            if ($skipDepth > 0 || $atParagraphStart === false) {
-                continue;
-            }
-
-            $parts[$index] = preg_replace('/^[ \t]+/u', '', $part) ?? $part;
-
-            if (self::containsNonWhitespace($parts[$index])) {
-                $atParagraphStart = false;
-            }
-        }
-
-        return $parts;
-    }
-
-    /**
-     * @param list<string> $parts
-     * @return list<string>
-     */
-    private static function trimHtmlParagraphEndSpaces(array $parts): array
-    {
-        $atParagraphEnd = false;
-        $skipDepth = 0;
-
-        for ($index = count($parts) - 1; $index >= 0; $index--) {
-            $part = $parts[$index];
-
-            if (str_starts_with($part, '<')) {
-                if (self::isOpeningHtmlTag($part, self::PROTECTED_HTML_TAG_PATTERN)) {
-                    $skipDepth = max(0, $skipDepth - 1);
-                    continue;
-                }
-
-                if ($skipDepth > 0) {
-                    continue;
-                }
-
-                if (self::isClosingHtmlTag($part, self::PARAGRAPH_HTML_TAG_PATTERN)) {
-                    $atParagraphEnd = true;
-                    continue;
-                }
-
-                if (self::isOpeningHtmlTag($part, self::PARAGRAPH_HTML_TAG_PATTERN)) {
-                    $atParagraphEnd = false;
-                    continue;
-                }
-
-                if (self::isClosingHtmlTag($part, self::PROTECTED_HTML_TAG_PATTERN)) {
-                    if ($atParagraphEnd === true) {
-                        $atParagraphEnd = false;
-                    }
-
-                    if (self::isSelfClosingHtmlTag($part) === false) {
-                        $skipDepth++;
-                    }
-                }
-
-                continue;
-            }
-
-            if ($skipDepth > 0 || $atParagraphEnd === false) {
-                continue;
-            }
-
-            $parts[$index] = preg_replace('/[ \t]+$/u', '', $part) ?? $part;
-
-            if (self::containsNonWhitespace($parts[$index])) {
-                $atParagraphEnd = false;
-            }
-        }
-
-        return $parts;
-    }
-
-    private static function isOpeningHtmlTag(string $tag, string $namePattern): bool
-    {
-        return preg_match('/^<\s*(?!\/)(' . $namePattern . ')\b[^>]*>/iu', $tag) === 1;
-    }
-
-    private static function isClosingHtmlTag(string $tag, string $namePattern): bool
-    {
-        return preg_match('/^<\s*\/\s*(' . $namePattern . ')\b[^>]*>/iu', $tag) === 1;
-    }
-
-    private static function isSelfClosingHtmlTag(string $tag): bool
-    {
-        return preg_match('/\/\s*>$/u', $tag) === 1 ||
-            preg_match('/^<\s*(?:area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr)\b/iu', $tag) === 1;
-    }
-
-    private static function containsNonWhitespace(string $text): bool
-    {
-        return preg_match('/[^\p{Zs}\t\r\n]/u', $text) === 1;
     }
 
     private static function lastNonWhitespaceCharacter(string $text): ?string
@@ -1348,7 +1088,7 @@ final class Proofreader
      */
     private static function configuredProtectPatterns(): array
     {
-        $config = self::optionValue('grommasdietz.proofreader.protect', []);
+        $config = self::option('protect', []);
 
         if (!is_array($config) || $config === []) {
             return [];
@@ -1481,7 +1221,7 @@ final class Proofreader
      */
     private static function configuredRuleDefinitions(): array
     {
-        $configured = self::optionValue('grommasdietz.proofreader.rules', null);
+        $configured = self::option('rules');
 
         if (!is_array($configured)) {
             return self::defaultRuleDefinitions();
@@ -1633,12 +1373,15 @@ final class Proofreader
         return is_string($result) ? $result : $text;
     }
 
-    private static function optionValue(string $key, array|null $default): mixed
+    /**
+     * @internal
+     */
+    public static function option(string $name, ?array $default = null): mixed
     {
         try {
             $app = App::instance(lazy: true);
 
-            return $app?->option($key, $default) ?? $default;
+            return $app?->option('grommasdietz.proofreader.' . $name, $default) ?? $default;
         } catch (\Throwable) {
             return $default;
         }
@@ -1767,168 +1510,6 @@ final class Proofreader
     }
 
     /**
-     * @param array<string, mixed> $blueprint
-     */
-    private static function fieldFormatFor(string $field, array $blueprint): ?string
-    {
-        $type = self::fieldType($blueprint);
-        $defaultFormat = $type !== null ? (self::FIELD_FORMATS[$type] ?? null) : null;
-        $config = self::fieldConfig();
-
-        if (self::fieldMatchesConfig($field, $type, $config['exclude'] ?? []) === true) {
-            return null;
-        }
-
-        return self::fieldFormatFromConfig($field, $type, $defaultFormat, $config['include'] ?? [])
-            ?? $defaultFormat;
-    }
-
-    private static function fieldLookupKey(string $field): string
-    {
-        return str_replace('-', '_', strtolower($field));
-    }
-
-    /**
-     * @param array<string, mixed> $blueprint
-     */
-    private static function fieldType(array $blueprint): ?string
-    {
-        $type = $blueprint['type'] ?? null;
-
-        if (!is_string($type) || $type === '') {
-            return null;
-        }
-
-        return strtolower($type);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private static function fieldConfig(): array
-    {
-        $config = self::optionValue('grommasdietz.proofreader.fields', []);
-
-        return is_array($config) ? $config : [];
-    }
-
-    private static function fieldMatchesConfig(string $field, ?string $type, mixed $config): bool
-    {
-        if (is_array($config) === false) {
-            return false;
-        }
-
-        return self::configListContains(self::fieldLookupKey($field), $config['names'] ?? [], true)
-            || ($type !== null && self::configListContains($type, $config['types'] ?? []));
-    }
-
-    private static function fieldFormatFromConfig(
-        string $field,
-        ?string $type,
-        ?string $defaultFormat,
-        mixed $config
-    ): ?string {
-        if (is_array($config) === false) {
-            return null;
-        }
-
-        $nameFormat = self::fieldFormatFromConfigList(
-            self::fieldLookupKey($field),
-            $config['names'] ?? [],
-            $defaultFormat,
-            true
-        );
-
-        if ($nameFormat !== null) {
-            return $nameFormat;
-        }
-
-        if ($type === null) {
-            return null;
-        }
-
-        return self::fieldFormatFromConfigList($type, $config['types'] ?? [], $defaultFormat);
-    }
-
-    private static function configListContains(string $needle, mixed $entries, bool $normaliseFieldNames = false): bool
-    {
-        if (is_array($entries) === false) {
-            return false;
-        }
-
-        foreach ($entries as $key => $value) {
-            if (is_int($key)) {
-                $entry = is_string($value) ? strtolower($value) : null;
-                $entry = $normaliseFieldNames === true && $entry !== null ? self::fieldLookupKey($entry) : $entry;
-
-                if ($entry === $needle) {
-                    return true;
-                }
-
-                continue;
-            }
-
-            $entry = strtolower((string) $key);
-            $entry = $normaliseFieldNames === true ? self::fieldLookupKey($entry) : $entry;
-
-            if ($entry === $needle && $value !== false) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private static function fieldFormatFromConfigList(
-        string $needle,
-        mixed $entries,
-        ?string $defaultFormat,
-        bool $normaliseFieldNames = false
-    ): ?string {
-        if (is_array($entries) === false) {
-            return null;
-        }
-
-        foreach ($entries as $key => $value) {
-            if (is_int($key)) {
-                $entry = is_string($value) ? strtolower($value) : null;
-                $entry = $normaliseFieldNames === true && $entry !== null ? self::fieldLookupKey($entry) : $entry;
-
-                if ($entry === $needle) {
-                    return self::normaliseFieldFormat(true, $defaultFormat);
-                }
-
-                continue;
-            }
-
-            $entry = strtolower((string) $key);
-            $entry = $normaliseFieldNames === true ? self::fieldLookupKey($entry) : $entry;
-
-            if ($entry === $needle) {
-                return self::normaliseFieldFormat($value, $defaultFormat);
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * @param true|string $value
-     */
-    private static function normaliseFieldFormat(mixed $value, ?string $defaultFormat): ?string
-    {
-        if ($value === true) {
-            return $defaultFormat ?? 'plain';
-        }
-
-        if (!is_string($value) || $value === '') {
-            return null;
-        }
-
-        return self::FIELD_FORMAT_ALIASES[strtolower($value)] ?? null;
-    }
-
-    /**
      * Applies typography fixes to eligible fields in a content array.
      *
      * Supported field types and how they are processed:
@@ -1958,33 +1539,7 @@ final class Proofreader
         ?string $language = null,
         ?array $onlyFields = null
     ): array {
-        return self::withTypographyProfiles(static function () use ($fields, $blueprintFields, $rules, $language, $onlyFields): array {
-            $blueprintFields = self::normaliseBlueprintFields($blueprintFields, true);
-            $fixed = [];
-            $selectedFields = $onlyFields === null
-                ? null
-                : array_map(static fn (string $field): string => self::fieldLookupKey($field), $onlyFields);
-
-            foreach ($fields as $key => $value) {
-                $lkey = self::fieldLookupKey((string) $key);
-                $bp = $blueprintFields[$lkey] ?? [];
-
-                if ($selectedFields !== null && !in_array($lkey, $selectedFields, true)) {
-                    $fixed[$key] = $value;
-                    continue;
-                }
-
-                $format = self::fieldFormatFor((string) $key, $bp);
-
-                if ($format !== null) {
-                    $fixed[$key] = self::fixFieldValue($value, $format, $bp, $rules, $language);
-                } else {
-                    $fixed[$key] = $value;
-                }
-            }
-
-            return $fixed;
-        });
+        return self::reviewFields($fields, $blueprintFields, $rules, $language, $onlyFields)['fixed'];
     }
 
     /**
@@ -2004,910 +1559,27 @@ final class Proofreader
         ?array $onlyFields = null
     ): array {
         return self::withTypographyProfiles(static function () use ($fields, $blueprintFields, $rules, $language, $onlyFields): array {
-            $enabledRules = self::normaliseRules($rules);
+            $rules  = self::normaliseRules($rules);
+            $walker = new Fields($rules, $language);
+            /** @var array<string, mixed> $fixed */
+            $fixed  = $walker->content($fields, $blueprintFields, $onlyFields);
 
             return [
-                'rules'       => $enabledRules,
-                'suggestions' => self::collectFieldSuggestions(
-                    $fields,
-                    $blueprintFields,
-                    $enabledRules,
-                    $language,
-                    $onlyFields
-                ),
-                'fixed'       => self::fixFields(
-                    $fields,
-                    $blueprintFields,
-                    $enabledRules,
-                    $language,
-                    $onlyFields
-                ),
+                'rules'       => $rules,
+                'suggestions' => $walker->suggestions(),
+                'fixed'       => $fixed,
             ];
         });
     }
 
     /**
-     * @param  array<string, mixed>                $fields
-     * @param  array<array-key, mixed>             $blueprintFields
-     * @param  list<string>                        $rules
-     * @param  list<string>|null                   $onlyFields
-     * @return list<array<string, string>>
-     */
-    private static function collectFieldSuggestions(
-        array $fields,
-        array $blueprintFields,
-        array $rules,
-        ?string $language,
-        ?array $onlyFields = null
-    ): array {
-        $blueprintFields = self::normaliseBlueprintFields($blueprintFields, true);
-        $suggestions = [];
-        $selectedFields = $onlyFields === null
-            ? null
-            : array_map(static fn (string $field): string => self::fieldLookupKey($field), $onlyFields);
-
-        foreach ($fields as $key => $value) {
-            $field = (string) $key;
-            $lkey  = self::fieldLookupKey($field);
-            $bp    = $blueprintFields[$lkey] ?? [];
-
-            if ($selectedFields !== null && !in_array($lkey, $selectedFields, true)) {
-                continue;
-            }
-
-            $format = self::fieldFormatFor($field, $bp);
-            $label = self::fieldLabel($field, $bp);
-
-            if ($format !== null) {
-                array_push(
-                    $suggestions,
-                    ...self::collectFieldValueSuggestions(
-                        $value,
-                        $format,
-                        $bp,
-                        $field,
-                        $label,
-                        $field,
-                        $label,
-                        $rules,
-                        $language
-                    )
-                );
-            }
-        }
-
-        return $suggestions;
-    }
-
-    /**
-     * @param array<string, mixed> $fieldBlueprint
-     * @param list<string>|null $rules
-     */
-    private static function fixFieldValue(
-        mixed $value,
-        string $format,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): mixed {
-        return match ($format) {
-            'plain'     => is_string($value) ? self::fix($value, $rules, $language) : $value,
-            'html'      => is_string($value) ? self::fixHtml($value, $rules, $language) : $value,
-            'structure' => self::fixStructureValue($value, $fieldBlueprint, $rules, $language),
-            'entries'   => self::fixEntriesValue($value, $fieldBlueprint, $rules, $language),
-            'blocks'    => self::fixBlocksValue($value, $fieldBlueprint, $rules, $language),
-            'layout'    => self::fixLayoutValue($value, $fieldBlueprint, $rules, $language),
-            default     => $value,
-        };
-    }
-
-    /**
-     * @param array<string, mixed> $fieldBlueprint
-     * @param list<string> $rules
-     * @return list<array<string, string>>
-     */
-    private static function collectFieldValueSuggestions(
-        mixed $value,
-        string $format,
-        array $fieldBlueprint,
-        string $field,
-        string $fieldLabel,
-        string $path,
-        string $pathLabel,
-        array $rules,
-        ?string $language
-    ): array {
-        if (($format === 'plain' || $format === 'html') && is_string($value)) {
-            return self::buildRuleSuggestions(
-                $value,
-                $format,
-                $field,
-                $fieldLabel,
-                $path,
-                $pathLabel,
-                $rules,
-                $language
-            );
-        }
-
-        return match ($format) {
-            'structure' => self::collectStructureSuggestions(
-                $value,
-                $fieldBlueprint,
-                $field,
-                $fieldLabel,
-                $path,
-                $pathLabel,
-                $rules,
-                $language
-            ),
-            'entries' => self::collectEntriesSuggestions(
-                $value,
-                $fieldBlueprint,
-                $field,
-                $fieldLabel,
-                $path,
-                $pathLabel,
-                $rules,
-                $language
-            ),
-            'blocks' => self::collectBlocksSuggestions(
-                $value,
-                $fieldBlueprint,
-                $field,
-                $fieldLabel,
-                $path,
-                $pathLabel,
-                $rules,
-                $language
-            ),
-            'layout' => self::collectLayoutSuggestions(
-                $value,
-                $fieldBlueprint,
-                $field,
-                $fieldLabel,
-                $path,
-                $pathLabel,
-                $rules,
-                $language
-            ),
-            default     => [],
-        };
-    }
-
-    /**
-     * @param list<string> $rules
-     * @return list<array<string, string>>
-     */
-    private static function buildRuleSuggestions(
-        string $value,
-        string $format,
-        string $field,
-        string $fieldLabel,
-        string $path,
-        string $pathLabel,
-        array $rules,
-        ?string $language
-    ): array {
-        $suggestions = [];
-        $current = $value;
-
-        foreach ($rules as $rule) {
-            $next = $format === 'html'
-                ? self::fixHtml($current, [$rule], $language)
-                : self::fix($current, [$rule], $language);
-
-            if ($next !== $current) {
-                $suggestions[] = [
-                    'id'            => sha1($path . '|' . $rule . '|' . $current . '|' . $next),
-                    'rule'          => $rule,
-                    'field'         => $field,
-                    'fieldLabel'    => $fieldLabel,
-                    'path'          => $path,
-                    'pathLabel'     => $pathLabel,
-                    'format'        => $format,
-                    'previewBefore' => self::previewText($current, $format),
-                    'previewAfter'  => self::previewText($next, $format),
-                ];
-
-                $current = $next;
-            }
-        }
-
-        return $suggestions;
-    }
-
-    /**
-     * @param  array<string, mixed> $fieldBlueprint
-     * @param  list<string>         $rules
-     * @return list<array<string, string>>
-     */
-    private static function collectStructureSuggestions(
-        mixed $value,
-        array $fieldBlueprint,
-        string $field,
-        string $fieldLabel,
-        string $basePath,
-        string $baseLabel,
-        array $rules,
-        ?string $language
-    ): array {
-        $rows      = is_string($value) ? Yaml::decode($value) : $value;
-        $subFields = self::normaliseBlueprintFields($fieldBlueprint['fields'] ?? []);
-
-        if (!is_array($rows) || $subFields === []) {
-            return [];
-        }
-
-        $suggestions = [];
-
-        foreach (array_values($rows) as $rowIndex => $row) {
-            foreach ((array) $row as $subKey => $subValue) {
-                $subField = (string) $subKey;
-                $subBp    = $subFields[strtolower($subField)] ?? [];
-                $format   = self::fieldFormatFor($subField, $subBp);
-
-                if ($format === null) {
-                    continue;
-                }
-
-                $subLabel = self::fieldLabel($subField, $subBp);
-                $path = $basePath . '.' . $rowIndex . '.' . $subField;
-                $pathLabel = $baseLabel . ' -> Row ' . ($rowIndex + 1) . ' -> ' . $subLabel;
-
-                array_push(
-                    $suggestions,
-                    ...self::collectFieldValueSuggestions(
-                        $subValue,
-                        $format,
-                        $subBp,
-                        $field,
-                        $fieldLabel,
-                        $path,
-                        $pathLabel,
-                        $rules,
-                        $language
-                    )
-                );
-            }
-        }
-
-        return $suggestions;
-    }
-
-    /**
-     * @param  array<string, mixed> $fieldBlueprint
-     * @param  list<string>         $rules
-     * @return list<array<string, string>>
-     */
-    private static function collectEntriesSuggestions(
-        mixed $value,
-        array $fieldBlueprint,
-        string $field,
-        string $fieldLabel,
-        string $basePath,
-        string $baseLabel,
-        array $rules,
-        ?string $language
-    ): array {
-        $entries = self::entriesValueToArray($value);
-
-        if ($entries === null) {
-            return [];
-        }
-
-        $entryBlueprint = self::entriesFieldBlueprint($fieldBlueprint);
-        $format = self::fieldFormatFor('entry', $entryBlueprint);
-
-        if ($format === null) {
-            return [];
-        }
-
-        $suggestions = [];
-
-        foreach (array_values($entries) as $entryIndex => $entryValue) {
-            $path = $basePath . '.' . $entryIndex;
-            $pathLabel = $baseLabel . ' -> Entry ' . ($entryIndex + 1);
-
-            array_push(
-                $suggestions,
-                ...self::collectFieldValueSuggestions(
-                    $entryValue,
-                    $format,
-                    $entryBlueprint,
-                    $field,
-                    $fieldLabel,
-                    $path,
-                    $pathLabel,
-                    $rules,
-                    $language
-                )
-            );
-        }
-
-        return $suggestions;
-    }
-
-    /**
-     * @param  array<string, mixed> $fieldBlueprint
-     * @param  list<string>         $rules
-     * @return list<array<string, string>>
-     */
-    private static function collectBlocksSuggestions(
-        mixed $value,
-        array $fieldBlueprint,
-        string $field,
-        string $fieldLabel,
-        string $basePath,
-        string $baseLabel,
-        array $rules,
-        ?string $language
-    ): array {
-        $blocks = is_string($value) ? json_decode($value, associative: true) : $value;
-
-        if (!is_array($blocks)) {
-            return [];
-        }
-
-        /** @var list<array<string, mixed>> $blocks */
-        $blocks = array_values($blocks);
-
-        return self::collectBlockArraySuggestions(
-            $blocks,
-            $fieldBlueprint['fieldsets'] ?? [],
-            $field,
-            $fieldLabel,
-            $basePath,
-            $baseLabel,
-            $rules,
-            $language
-        );
-    }
-
-    /**
-     * @param  array<string, mixed> $fieldBlueprint
-     * @param  list<string>         $rules
-     * @return list<array<string, string>>
-     */
-    private static function collectLayoutSuggestions(
-        mixed $value,
-        array $fieldBlueprint,
-        string $field,
-        string $fieldLabel,
-        string $basePath,
-        string $baseLabel,
-        array $rules,
-        ?string $language
-    ): array {
-        $layout = is_string($value) ? json_decode($value, associative: true) : $value;
-
-        if (!is_array($layout)) {
-            return [];
-        }
-
-        $suggestions = [];
-
-        foreach (array_values($layout) as $rowIndex => $row) {
-            if (!is_array($row)) {
-                continue;
-            }
-
-            $columns = $row['columns'] ?? [];
-            if (!is_array($columns)) {
-                continue;
-            }
-
-            foreach (array_values($columns) as $colIndex => $column) {
-                if (!is_array($column)) {
-                    continue;
-                }
-
-                $blocks = $column['blocks'] ?? [];
-                if (!is_array($blocks)) {
-                    continue;
-                }
-
-                /** @var list<array<string, mixed>> $blockList */
-                $blockList = array_values($blocks);
-
-                array_push(
-                    $suggestions,
-                    ...self::collectBlockArraySuggestions(
-                        $blockList,
-                        $fieldBlueprint['fieldsets'] ?? [],
-                        $field,
-                        $fieldLabel,
-                        $basePath . '.' . $rowIndex . '.columns.' . $colIndex . '.blocks',
-                        $baseLabel . ' -> Layout ' . ($rowIndex + 1) . '.' . ($colIndex + 1),
-                        $rules,
-                        $language
-                    )
-                );
-            }
-        }
-
-        return $suggestions;
-    }
-
-    /**
-     * @param  list<array<string, mixed>>          $blocks
-     * @param  array<string, array<string, mixed>> $fieldsets
-     * @param  list<string>                        $rules
-     * @return list<array<string, string>>
-     */
-    private static function collectBlockArraySuggestions(
-        array $blocks,
-        array $fieldsets,
-        string $field,
-        string $fieldLabel,
-        string $basePath,
-        string $baseLabel,
-        array $rules,
-        ?string $language
-    ): array {
-        $suggestions = [];
-
-        foreach (array_values($blocks) as $blockIndex => $block) {
-            $type = (string) ($block['type'] ?? '');
-            $fieldDefs = self::fieldsetFields($fieldsets, $type);
-
-            if ($fieldDefs === [] || !isset($block['content'])) {
-                continue;
-            }
-
-            $blockLabel = self::blockLabel($type, $fieldsets[$type] ?? []);
-
-            foreach ((array) $block['content'] as $subKey => $subValue) {
-                $subField = (string) $subKey;
-                $subBp    = $fieldDefs[strtolower($subField)] ?? [];
-                $format   = self::fieldFormatFor($subField, $subBp);
-
-                if ($format === null) {
-                    continue;
-                }
-
-                $subLabel = self::fieldLabel($subField, $subBp);
-                $path = $basePath . '.' . $blockIndex . '.content.' . $subField;
-                $pathLabel = $baseLabel . ' -> ' . $blockLabel . ' ' . ($blockIndex + 1) . ' -> ' . $subLabel;
-
-                array_push(
-                    $suggestions,
-                    ...self::collectFieldValueSuggestions(
-                        $subValue,
-                        $format,
-                        $subBp,
-                        $field,
-                        $fieldLabel,
-                        $path,
-                        $pathLabel,
-                        $rules,
-                        $language
-                    )
-                );
-            }
-        }
-
-        return $suggestions;
-    }
-
-    /**
-     * @param  array<string|int, mixed> $fieldsets
-     * @return array<string, array<string, mixed>>
-     */
-    private static function fieldsetFields(array $fieldsets, string $type): array
-    {
-        $fieldset = self::fieldsetDefinition($fieldsets, $type);
-        $fieldDefs = $fieldset['fields'] ?? [];
-
-        if ($fieldDefs === []) {
-            foreach ($fieldset['tabs'] ?? [] as $tab) {
-                $fieldDefs = array_merge($fieldDefs, $tab['fields'] ?? []);
-            }
-        }
-
-        return self::normaliseBlueprintFields($fieldDefs);
-    }
-
-    /**
-     * @param  array<string|int, mixed> $fieldsets
-     * @return array<string, mixed>
-     */
-    private static function fieldsetDefinition(array $fieldsets, string $type): array
-    {
-        $definition = $fieldsets[$type] ?? null;
-
-        if (is_string($definition)) {
-            return self::resolveBlueprintDefinition(['extends' => $definition]);
-        }
-
-        if (is_array($definition)) {
-            return self::resolveBlueprintDefinition($definition);
-        }
-
-        foreach ($fieldsets as $fieldset) {
-            if ($fieldset === $type) {
-                return self::resolveBlueprintDefinition(['extends' => 'blocks/' . $type]);
-            }
-        }
-
-        return [];
-    }
-
-    /**
-     * @param  array<string, mixed> $fields
-     * @return array<string, array<string, mixed>>
-     */
-    private static function normaliseBlueprintFields(array $fields, bool $includePageTitle = false): array
-    {
-        $normalised = [];
-
-        foreach ($fields as $key => $definition) {
-            if (is_string($definition)) {
-                $definition = ['extends' => $definition];
-            }
-
-            if (is_array($definition) === false) {
-                continue;
-            }
-
-            $normalised[self::fieldLookupKey((string) $key)] = self::resolveBlueprintDefinition($definition);
-        }
-
-        if ($includePageTitle === true && !isset($normalised['title'])) {
-            $title = I18n::translate('title', 'Title');
-
-            $normalised['title'] = [
-                'label' => is_string($title) ? $title : 'Title',
-                'type'  => 'text',
-            ];
-        }
-
-        return $normalised;
-    }
-
-    /**
-     * @param  array<string, mixed> $definition
-     * @return array<string, mixed>
-     */
-    private static function resolveBlueprintDefinition(array $definition): array
-    {
-        if (isset($definition['extends']) === false) {
-            return $definition;
-        }
-
-        try {
-            return Blueprint::extend($definition);
-        } catch (\Throwable) {
-            return $definition;
-        }
-    }
-
-    /**
-     * @param array<string, mixed> $blueprint
-     */
-    private static function fieldLabel(string $fallback, array $blueprint): string
-    {
-        $label = $blueprint['label'] ?? $blueprint['name'] ?? null;
-        $fallbackLabel = ucfirst((string) preg_replace('/[-_]+/', ' ', $fallback));
-
-        if ($label !== null) {
-            return self::translatedLabel($label, $fallbackLabel);
-        }
-
-        return $fallbackLabel;
-    }
-
-    /**
-     * @param array<string, mixed> $fieldset
-     */
-    private static function blockLabel(string $type, array $fieldset): string
-    {
-        $label = $fieldset['name'] ?? $fieldset['label'] ?? null;
-
-        if ($label !== null) {
-            return self::translatedLabel($label, ucfirst((string) preg_replace('/[-_]+/', ' ', $type)));
-        }
-
-        return ucfirst((string) preg_replace('/[-_]+/', ' ', $type));
-    }
-
-    private static function translatedLabel(mixed $label, string $fallback): string
-    {
-        if (is_string($label) === false && is_array($label) === false) {
-            return $fallback;
-        }
-
-        $translated = I18n::translate($label, $label);
-
-        if (is_string($translated) && $translated !== '') {
-            return $translated;
-        }
-
-        if (is_array($translated)) {
-            $translated = I18n::translate($translated, $fallback);
-
-            if (is_string($translated) && $translated !== '') {
-                return $translated;
-            }
-        }
-
-        return $fallback;
-    }
-
-    private static function previewText(string $value, string $format): string
-    {
-        if ($format !== 'html') {
-            return $value;
-        }
-
-        $withBreaks = preg_replace('/<br\s*\/?>/iu', "\n", $value) ?? $value;
-        $withBreaks = preg_replace(
-            '/<\/(?:p|div|li|h[1-6]|blockquote|ul|ol)>/iu',
-            "$0\n",
-            $withBreaks
-        ) ?? $withBreaks;
-
-        $plain = html_entity_decode(trim(strip_tags($withBreaks)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $plain = preg_replace('/[ \t]*\R[ \t]*/u', "\n", $plain) ?? $plain;
-
-        return preg_replace("/\n{3,}/u", "\n\n", $plain) ?? $plain;
-    }
-
-    /**
-     * @param array<string, mixed> $fieldBlueprint
-     * @param list<string>|null $rules
-     */
-    private static function fixStructureValue(
-        mixed $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): mixed {
-        if (is_string($value)) {
-            return self::fixStructureField($value, $fieldBlueprint, $rules, $language);
-        }
-
-        $subFields = $fieldBlueprint['fields'] ?? [];
-
-        if (!is_array($value) || $subFields === []) {
-            return $value;
-        }
-
-        /** @var list<array<string, mixed>> $rows */
-        $rows = array_values($value);
-
-        return self::processStructureRows($rows, $subFields, $rules, $language);
-    }
-
-    /**
-     * @param array<string, mixed> $fieldBlueprint
-     * @param list<string>|null $rules
-     */
-    private static function fixEntriesValue(
-        mixed $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): mixed {
-        if (is_string($value)) {
-            return self::fixEntriesField($value, $fieldBlueprint, $rules, $language);
-        }
-
-        if (!is_array($value)) {
-            return $value;
-        }
-
-        if (self::entriesFieldFormat($fieldBlueprint) === null) {
-            return $value;
-        }
-
-        return self::processEntries($value, $fieldBlueprint, $rules, $language);
-    }
-
-    /**
-     * @param array<string, mixed> $fieldBlueprint
-     * @param list<string>|null $rules
-     */
-    private static function fixBlocksValue(
-        mixed $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): mixed {
-        if (is_string($value)) {
-            return self::fixBlocksField($value, $fieldBlueprint, $rules, $language);
-        }
-
-        if (!is_array($value)) {
-            return $value;
-        }
-
-        /** @var list<array<string, mixed>> $blocks */
-        $blocks = array_values($value);
-
-        return self::processBlocks($blocks, $fieldBlueprint['fieldsets'] ?? [], $rules, $language);
-    }
-
-    /**
-     * @param array<string, mixed> $fieldBlueprint
-     * @param list<string>|null $rules
-     */
-    private static function fixLayoutValue(
-        mixed $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): mixed {
-        if (is_string($value)) {
-            return self::fixLayoutField($value, $fieldBlueprint, $rules, $language);
-        }
-
-        if (!is_array($value)) {
-            return $value;
-        }
-
-        return self::processLayoutRows($value, $fieldBlueprint['fieldsets'] ?? [], $rules, $language);
-    }
-
-    /**
-     * Decodes a YAML-encoded structure field, applies fixes to each row,
-     * and re-encodes to YAML.
-     *
-     * @param array<string, mixed> $fieldBlueprint The structure's blueprint definition
-     * @param list<string>|null $rules
-     */
-    private static function fixStructureField(
-        string $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): string {
-        $rows      = Yaml::decode($value);
-        $subFields = $fieldBlueprint['fields'] ?? [];
-
-        if (!is_array($rows) || $subFields === []) {
-            return $value;
-        }
-
-        return Yaml::encode(self::processStructureRows($rows, $subFields, $rules, $language));
-    }
-
-    /**
-     * Decodes a YAML-encoded entries field, applies fixes to each entry through
-     * its nested field definition, and re-encodes to YAML.
-     *
-     * @param array<string, mixed> $fieldBlueprint The entries field definition
-     * @param list<string>|null $rules
-     */
-    private static function fixEntriesField(
-        string $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): string {
-        if (self::entriesFieldFormat($fieldBlueprint) === null) {
-            return $value;
-        }
-
-        $entries = self::entriesValueToArray($value);
-
-        if ($entries === null) {
-            return $value;
-        }
-
-        return Yaml::encode(self::processEntries($entries, $fieldBlueprint, $rules, $language));
-    }
-
-    /**
-     * Decodes a JSON-encoded blocks field, applies fixes to each block's
-     * content, and re-encodes to JSON.
-     *
-     * @param array<string, mixed> $fieldBlueprint The blocks' blueprint definition
-     * @param list<string>|null $rules
-     */
-    private static function fixBlocksField(
-        string $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): string {
-        $blocks    = json_decode($value, associative: true);
-        $fieldsets = $fieldBlueprint['fieldsets'] ?? [];
-
-        if (!is_array($blocks)) {
-            return $value;
-        }
-
-        /** @var list<array<string, mixed>> $blocks */
-        $blocks = array_values($blocks);
-
-        $encoded = json_encode(self::processBlocks($blocks, $fieldsets, $rules, $language));
-
-        return $encoded !== false ? $encoded : $value;
-    }
-
-    /**
-     * Decodes a JSON-encoded layout field, applies fixes to blocks within
-     * each column, and re-encodes to JSON.
-     *
-     * @param array<string, mixed> $fieldBlueprint The layout's blueprint definition
-     * @param list<string>|null $rules
-     */
-    private static function fixLayoutField(
-        string $value,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): string {
-        $layout    = json_decode($value, associative: true);
-        $fieldsets = $fieldBlueprint['fieldsets'] ?? [];
-
-        if (!is_array($layout)) {
-            return $value;
-        }
-
-        $layout = self::processLayoutRows($layout, $fieldsets, $rules, $language);
-
-        $encoded = json_encode($layout);
-
-        return $encoded !== false ? $encoded : $value;
-    }
-
-    /**
-     * @param  array<int|string, mixed> $layout
-     * @param  array<string|int, mixed> $fieldsets
-     * @param  list<string>|null        $rules
-     * @return array<int|string, mixed>
-     */
-    private static function processLayoutRows(
-        array $layout,
-        array $fieldsets,
-        ?array $rules,
-        ?string $language
-    ): array {
-        return array_map(function (mixed $row) use ($fieldsets, $rules, $language): mixed {
-            if (!is_array($row)) {
-                return $row;
-            }
-
-            $columns = $row['columns'] ?? [];
-
-            if (!is_array($columns)) {
-                return $row;
-            }
-
-            $row['columns'] = array_map(function (mixed $col) use ($fieldsets, $rules, $language): mixed {
-                if (!is_array($col)) {
-                    return $col;
-                }
-
-                $blocks = $col['blocks'] ?? [];
-
-                if (is_array($blocks)) {
-                    /** @var list<array<string, mixed>> $blockList */
-                    $blockList = array_values($blocks);
-
-                    $col['blocks'] = self::processBlocks($blockList, $fieldsets, $rules, $language);
-                }
-
-                return $col;
-            }, $columns);
-
-            return $row;
-        }, $layout);
-    }
-
-    /**
      * Applies typography fixes to decoded structure rows.
-     *
-     * This is the pure array-based implementation; encode/decode is handled
-     * by the caller (or fixStructureField at runtime where Kirby is available).
      *
      * @template TKey of array-key
      * @param  array<TKey, mixed>                  $rows
      * @param  array<string, array<string, mixed>> $subFields
      * @param  list<string>|null                   $rules
-     * @return array<TKey, array<string, mixed>>
+     * @return array<TKey, mixed>
      */
     public static function processStructureRows(
         array $rows,
@@ -2915,86 +1587,9 @@ final class Proofreader
         ?array $rules = null,
         ?string $language = null
     ): array {
-        return array_map(
-            fn ($row) => self::fixFields((array) $row, $subFields, $rules, $language),
-            $rows
+        return self::withTypographyProfiles(
+            static fn (): array => (new Fields(self::normaliseRules($rules), $language))->rows($rows, $subFields)
         );
-    }
-
-    /**
-     * Applies typography fixes to decoded entries field values.
-     *
-     * @param  array<int|string, mixed> $entries
-     * @param  array<string, mixed>     $fieldBlueprint
-     * @param  list<string>|null        $rules
-     * @return list<mixed>
-     */
-    private static function processEntries(
-        array $entries,
-        array $fieldBlueprint,
-        ?array $rules,
-        ?string $language
-    ): array {
-        $entryBlueprint = self::entriesFieldBlueprint($fieldBlueprint);
-        $format = self::fieldFormatFor('entry', $entryBlueprint);
-
-        if ($format === null) {
-            return array_values($entries);
-        }
-
-        return array_map(
-            fn (mixed $entry): mixed => self::fixFieldValue($entry, $format, $entryBlueprint, $rules, $language),
-            array_values($entries)
-        );
-    }
-
-    /**
-     * @param  array<string, mixed> $fieldBlueprint
-     * @return array<string, mixed>
-     */
-    private static function entriesFieldBlueprint(array $fieldBlueprint): array
-    {
-        $entryBlueprint = $fieldBlueprint['field'] ?? ['type' => 'text'];
-
-        if (is_string($entryBlueprint)) {
-            return ['type' => $entryBlueprint];
-        }
-
-        if (is_array($entryBlueprint)) {
-            return $entryBlueprint;
-        }
-
-        return ['type' => 'text'];
-    }
-
-    /**
-     * @param array<string, mixed> $fieldBlueprint
-     */
-    private static function entriesFieldFormat(array $fieldBlueprint): ?string
-    {
-        return self::fieldFormatFor('entry', self::entriesFieldBlueprint($fieldBlueprint));
-    }
-
-    /**
-     * @return array<int|string, mixed>|null
-     */
-    private static function entriesValueToArray(mixed $value): ?array
-    {
-        if (is_array($value)) {
-            return $value;
-        }
-
-        if (!is_string($value) || trim($value) === '') {
-            return null;
-        }
-
-        if (preg_match('/^\s*-\s/m', $value) !== 1) {
-            return null;
-        }
-
-        $entries = Yaml::decode($value);
-
-        return is_array($entries) ? $entries : null;
     }
 
     /**
@@ -3004,10 +1599,11 @@ final class Proofreader
      * from the matching fieldset definition (supports direct `fields` and
      * tabbed `tabs[*].fields` layouts).
      *
-     * @param  list<array<string, mixed>>          $blocks
+     * @template TKey of array-key
+     * @param  array<TKey, mixed>                  $blocks
      * @param  array<string|int, mixed>            $fieldsets
      * @param  list<string>|null                   $rules
-     * @return list<array<string, mixed>>
+     * @return array<TKey, mixed>
      */
     public static function processBlocks(
         array $blocks,
@@ -3015,15 +1611,8 @@ final class Proofreader
         ?array $rules = null,
         ?string $language = null
     ): array {
-        return array_map(function (array $block) use ($fieldsets, $rules, $language): array {
-            $type = $block['type'] ?? '';
-            $fieldDefs = self::fieldsetFields($fieldsets, (string) $type);
-
-            if ($fieldDefs !== [] && isset($block['content'])) {
-                $block['content'] = self::fixFields((array) $block['content'], $fieldDefs, $rules, $language);
-            }
-
-            return $block;
-        }, $blocks);
+        return self::withTypographyProfiles(
+            static fn (): array => (new Fields(self::normaliseRules($rules), $language))->blocks($blocks, $fieldsets)
+        );
     }
 }
