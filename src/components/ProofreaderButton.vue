@@ -35,11 +35,7 @@ export default {
 
       if (areaMatch) {
         return {
-          url:
-            window.location.origin +
-            "/kirby-proofreader/areas/" +
-            encodeURIComponent(areaMatch[1]) +
-            "/optimize",
+          path: "areas/" + encodeURIComponent(areaMatch[1]) + "/optimize",
         };
       }
 
@@ -79,9 +75,6 @@ export default {
 
       return value.replace(/^\/+|\/+$/g, "");
     },
-    proofreaderUrl(path) {
-      return window.location.origin + "/kirby-proofreader/" + path;
-    },
     targetForPanelPath(path) {
       if (!path) {
         return null;
@@ -89,13 +82,13 @@ export default {
 
       if (path === "site") {
         return {
-          url: this.proofreaderUrl("site/optimize"),
+          path: "site/optimize",
         };
       }
 
       if (path === "account") {
         return {
-          url: this.proofreaderUrl("account/optimize"),
+          path: "account/optimize",
         };
       }
 
@@ -106,16 +99,14 @@ export default {
         const encodedPath = path.replace(/\//g, "+");
 
         return {
-          url: this.proofreaderUrl("files/" + encodedPath + "/optimize"),
+          path: "files/" + encodedPath + "/optimize",
         };
       }
 
       const userMatch = path.match(/^users\/([^/]+)$/);
       if (userMatch) {
         return {
-          url: this.proofreaderUrl(
-            "users/" + encodeURIComponent(userMatch[1]) + "/optimize"
-          ),
+          path: "users/" + encodeURIComponent(userMatch[1]) + "/optimize",
         };
       }
 
@@ -124,7 +115,7 @@ export default {
         const encodedId = match[1].replace(/\//g, "+");
 
         return {
-          url: this.proofreaderUrl("pages/" + encodedId + "/optimize"),
+          path: "pages/" + encodedId + "/optimize",
         };
       }
 
@@ -172,26 +163,12 @@ export default {
         throw new Error("Proofreader target missing");
       }
 
-      const res = await fetch(target.url, {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          Accept: "application/json",
-          "Content-Type": "application/json",
-          "X-Requested-With": "XMLHttpRequest",
-          "x-language": this.$panel?.language?.code ?? "",
-        },
-        body: JSON.stringify({ preview, rules, fields }),
+      // adds the CSRF token and the language, and throws for an error
+      return this.$panel.api.post("kirby-proofreader/" + target.path, {
+        preview,
+        rules,
+        fields,
       });
-
-      let json = null;
-      try {
-        json = await res.json();
-      } catch {
-        // ignore parse errors
-      }
-
-      return { res, json };
     },
     async scanAndReview() {
       if (this.loading || !this.target) return;
@@ -204,7 +181,7 @@ export default {
       const start = Date.now();
 
       try {
-        const { res, json } = await this.fetchOptimize({ preview: true });
+        const json = await this.fetchOptimize({ preview: true });
 
         const elapsed = Date.now() - start;
         if (elapsed < minDelay) {
@@ -213,7 +190,7 @@ export default {
 
         this.loading = false;
 
-        if (!res.ok || json?.status !== "ok") {
+        if (json?.status !== "ok") {
           this.showError();
           return;
         }
@@ -247,13 +224,13 @@ export default {
       this.error = false;
 
       try {
-        const { res, json } = await this.fetchOptimize({
+        const json = await this.fetchOptimize({
           preview: false,
           rules: payload.rules ?? null,
           fields: payload.fields ?? null,
         });
 
-        if (res.ok && json?.status === "ok") {
+        if (json?.status === "ok") {
           // Refresh the saved fields before announcing completion. The native
           // reload updates Writer content and marks in the same response.
           await this.$panel.view.reload();

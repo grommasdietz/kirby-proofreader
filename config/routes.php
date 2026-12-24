@@ -9,6 +9,8 @@ use Kirby\Cms\Find;
 use Kirby\Cms\Page;
 use Kirby\Cms\Site;
 use Kirby\Cms\User;
+use Kirby\Exception\NotFoundException;
+use Kirby\Exception\PermissionException;
 use Kirby\Http\Response;
 
 $resolveLanguage = static function (App $kirby): array {
@@ -74,15 +76,9 @@ $optimizeModel = static function (Page|Site|File|User $model) use (
     $reviewContent,
     $diffFields
 ): Response {
-    $kirby = App::instance();
-    $body  = $kirby->request()->body()->toArray();
-
-    if ($kirby->user() === null) {
-        return Response::json(
-            ['status' => 'error', 'message' => 'Unauthorized'],
-            401
-        );
-    }
+    $kirby   = App::instance();
+    $body    = $kirby->request()->body()->toArray();
+    $preview = ($body['preview'] ?? false) === true;
 
     [$language, $languageCode, $ruleLanguage] = $resolveLanguage($kirby);
 
@@ -109,7 +105,6 @@ $optimizeModel = static function (Page|Site|File|User $model) use (
     $review = $reviewContent($content, $model->blueprint()->fields(), $body, $ruleLanguage);
     $fixed = $review['fixed'];
     $diffs = $diffFields($content, $fixed);
-    $preview = ($body['preview'] ?? false) === true;
 
     if ($preview === false) {
         $titleKey = null;
@@ -131,6 +126,12 @@ $optimizeModel = static function (Page|Site|File|User $model) use (
                 ARRAY_FILTER_USE_KEY
             )
             : $diffs;
+
+        // Versions save without a check of their own, as Kirby's controller for
+        // changes does it. Checked first, so that the title alone does not change.
+        if ($contentDiffs !== [] && $model->guards()->isAvailable('update') === false) {
+            throw new PermissionException(key: 'version.save.permission');
+        }
 
         // Titles are stored through Kirby's native action so permissions,
         // hooks and existing changes-version syncing still apply.
@@ -155,31 +156,25 @@ $optimizeModel = static function (Page|Site|File|User $model) use (
     ]);
 };
 
-$resolveFile = static function (string $encodedPath): ?File {
-    $panelPath = rawurldecode(str_replace('+', '/', $encodedPath));
-    $kirby = App::instance();
+/**
+ * Finds a file that the user may access by its path in the Panel, such as
+ * `pages/parent/child/files/image.jpg` with `+` for each slash
+ */
+$findFile = static function (string $encodedPath): File {
+    $path = rawurldecode(str_replace('+', '/', $encodedPath));
 
-    try {
-        if (preg_match('#^(?:site/)?files/(.+)$#', $panelPath, $m) === 1) {
-            return $kirby->site()->file($m[1]);
-        }
-
-        if (preg_match('#^pages/(.+)/files/(.+)$#', $panelPath, $m) === 1) {
-            return $kirby->page($m[1])?->file($m[2]);
-        }
-
-        if (preg_match('#^users/([^/]+)/files/(.+)$#', $panelPath, $m) === 1) {
-            return $kirby->user($m[1])?->file($m[2]);
-        }
-
-        if (preg_match('#^account/files/(.+)$#', $panelPath, $m) === 1) {
-            return $kirby->user()?->file($m[1]);
-        }
-    } catch (\Throwable) {
-        return null;
+    if (preg_match('#^(?:(site|account|users/[^/]+|pages/.+)/)?files/([^/]+)$#', $path, $match) !== 1) {
+        throw new NotFoundException(key: 'file.notFound', data: ['filename' => basename($path)]);
     }
 
-    return null;
+    $parent = $match[1] !== '' ? $match[1] : 'site';
+
+    if (str_starts_with($parent, 'pages/') === true) {
+        $parent = 'pages/' . str_replace('/', '+', substr($parent, 6));
+    }
+
+    return Find::file($parent, rawurlencode($match[2]))
+        ?? throw new NotFoundException(key: 'file.notFound', data: ['filename' => $match[2]]);
 };
 
 /**
@@ -230,13 +225,6 @@ $optimizeArea = static function (string $areaName) use (
     $body  = $kirby->request()->body()->toArray();
     $areaClass = 'GrommasDietz\\Areas\\BlueprintAreas';
 
-    if ($kirby->user() === null) {
-        return Response::json(
-            ['status' => 'error', 'message' => 'Unauthorized'],
-            401
-        );
-    }
-
     if (
         class_exists($areaClass) === false ||
         method_exists($areaClass, 'view') === false ||
@@ -281,87 +269,38 @@ $optimizeArea = static function (string $areaName) use (
     ]);
 };
 
+// Routes of Kirby's API, which asks for a login and a CSRF token. `Find` answers
+// with "not found" for each model that the user has no access to.
 return [
     [
         'pattern' => 'kirby-proofreader/site/optimize',
         'method'  => 'POST',
-        'action'  => function () use ($optimizeModel): Response {
-            return $optimizeModel(App::instance()->site());
-        },
+        'action'  => fn (): Response => $optimizeModel(Find::site()),
     ],
     [
         'pattern' => 'kirby-proofreader/pages/(:any)/optimize',
         'method'  => 'POST',
-        'action'  => function (string $encodedId) use ($optimizeModel): Response {
-            $kirby = App::instance();
-
-            // Panel encodes path separators as '+' in IDs
-            $pageId = str_replace('+', '/', $encodedId);
-            $page   = $kirby->page($pageId);
-
-            if ($page === null) {
-                return Response::json(
-                    ['status' => 'error', 'message' => 'Page not found'],
-                    404
-                );
-            }
-
-            return $optimizeModel($page);
-        },
+        // the Panel writes `+` for each slash of an ID
+        'action'  => fn (string $id): Response => $optimizeModel(Find::page($id) ?? throw new NotFoundException(key: 'page.notFound')),
     ],
     [
         'pattern' => 'kirby-proofreader/users/(:any)/optimize',
         'method'  => 'POST',
-        'action'  => function (string $encodedId) use ($optimizeModel): Response {
-            try {
-                $user = Find::user(rawurldecode($encodedId));
-            } catch (\Throwable) {
-                return Response::json(
-                    ['status' => 'error', 'message' => 'User not found'],
-                    404
-                );
-            }
-
-            return $optimizeModel($user);
-        },
+        'action'  => fn (string $id): Response => $optimizeModel(Find::user(rawurldecode($id))),
     ],
     [
         'pattern' => 'kirby-proofreader/account/optimize',
         'method'  => 'POST',
-        'action'  => function () use ($optimizeModel): Response {
-            try {
-                $user = Find::user('account');
-            } catch (\Throwable) {
-                return Response::json(
-                    ['status' => 'error', 'message' => 'User not found'],
-                    404
-                );
-            }
-
-            return $optimizeModel($user);
-        },
+        'action'  => fn (): Response => $optimizeModel(Find::user()),
     ],
     [
         'pattern' => 'kirby-proofreader/files/(:any)/optimize',
         'method'  => 'POST',
-        'action'  => function (string $encodedPath) use ($optimizeModel, $resolveFile): Response {
-            $file = $resolveFile($encodedPath);
-
-            if ($file === null) {
-                return Response::json(
-                    ['status' => 'error', 'message' => 'File not found'],
-                    404
-                );
-            }
-
-            return $optimizeModel($file);
-        },
+        'action'  => fn (string $path): Response => $optimizeModel($findFile($path)),
     ],
     [
         'pattern' => 'kirby-proofreader/areas/(:any)/optimize',
         'method'  => 'POST',
-        'action'  => function (string $areaName) use ($optimizeArea): Response {
-            return $optimizeArea($areaName);
-        },
+        'action'  => fn (string $name): Response => $optimizeArea($name),
     ],
 ];

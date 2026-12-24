@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace GrommasDietz\Proofreader\Tests\Integration;
 
 use GrommasDietz\Proofreader\Tests\TestCase;
+use Kirby\Exception\AuthException;
+use Kirby\Exception\NotFoundException;
+use Kirby\Exception\PermissionException;
 use Kirby\Filesystem\Dir;
 use Kirby\Http\Response;
 use Kirby\Panel\Ui\Button\ViewButton;
@@ -186,6 +189,81 @@ TXT);
             );
             self::assertNotContains('title', array_column($locked['suggestions'], 'field'), $route);
         }
+    }
+
+    public function testProofreaderRoutesRefuseModelsWithoutAccess(): void
+    {
+        $this->bootKirby([
+            'roles' => [
+                ['name' => 'admin'],
+                [
+                    'name'        => 'no-access',
+                    'permissions' => [
+                        'pages' => ['access' => false],
+                        'site'  => ['access' => false],
+                        'users' => ['access' => false],
+                    ],
+                ],
+            ],
+            'users' => [
+                ['id' => 'test-admin', 'email' => 'admin@kirby-proofreader.test', 'role' => 'admin'],
+                ['email' => 'no-access@kirby-proofreader.test', 'role' => 'no-access'],
+            ],
+        ]);
+
+        foreach ([
+            'kirby-proofreader/pages/editorial-review/optimize',
+            'kirby-proofreader/files/pages+editorial-review+files+missing.jpg/optimize',
+            'kirby-proofreader/site/optimize',
+            'kirby-proofreader/users/test-admin/optimize',
+        ] as $route) {
+            foreach ([true, false] as $preview) {
+                try {
+                    $this->callProofreaderRoute($route, ['preview' => $preview], 'no-access@kirby-proofreader.test');
+                    self::fail($route . ' answered a user without access');
+                } catch (NotFoundException) {
+                    $this->addToAssertionCount(1);
+                }
+            }
+        }
+
+        self::assertFalse($this->hasChanges('editorial-review'));
+    }
+
+    public function testProofreaderRouteSavesOnlyWithThePermissionToUpdate(): void
+    {
+        $this->bootKirby([
+            'roles' => [
+                ['name' => 'admin'],
+                ['name' => 'reader', 'permissions' => ['pages' => ['update' => false]]],
+            ],
+            'users' => [
+                ['email' => 'admin@kirby-proofreader.test', 'role' => 'admin'],
+                ['email' => 'reader@kirby-proofreader.test', 'role' => 'reader'],
+            ],
+        ]);
+
+        $route  = 'kirby-proofreader/pages/editorial-review/optimize';
+        $review = $this->jsonResponse($this->callProofreaderRoute($route, ['preview' => true], 'reader@kirby-proofreader.test'));
+
+        self::assertNotSame([], $review['suggestions']);
+
+        try {
+            $this->callProofreaderRoute($route, ['preview' => false], 'reader@kirby-proofreader.test');
+            self::fail('The corrections were saved without the permission to update');
+        } catch (PermissionException) {
+            // neither the corrections nor the title, which comes first
+            self::assertFalse($this->hasChanges('editorial-review'));
+            self::assertSame('Editorial Review...', $this->kirby->page('editorial-review')?->title()->value());
+        }
+    }
+
+    public function testProofreaderRoutesNeedALogin(): void
+    {
+        self::assertNull($this->kirby->clone(['request' => ['method' => 'POST']])->call('kirby-proofreader/site/optimize', 'POST'));
+
+        $this->expectException(AuthException::class);
+        $this->callProofreaderRoute('kirby-proofreader/site/optimize', ['preview' => true], null);
     }
 
     public function testProofreaderRouteSupportsSiteContent(): void
@@ -688,7 +766,7 @@ TXT);
     /**
      * @param array<string, mixed> $body
      */
-    private function callProofreaderRoute(string $path, array $body, string $user = 'kirby'): Response
+    private function callProofreaderRoute(string $path, array $body, string|null $user = 'kirby'): Response
     {
         $this->kirby = $this->kirby->clone([
             'request' => [
@@ -698,14 +776,23 @@ TXT);
                     'x-language' => 'en',
                 ],
             ],
+            'options' => [
+                ...$this->kirby->options(),
+                'api' => ['allowImpersonation' => true],
+            ],
         ]);
         $this->kirby->impersonate($user);
 
-        $response = $this->kirby->call($path, 'POST');
+        $response = $this->kirby->api()->call($path, 'POST');
 
         self::assertInstanceOf(Response::class, $response);
 
         return $response;
+    }
+
+    private function hasChanges(string $page): bool
+    {
+        return $this->kirby->page($page)?->version('changes')->exists($this->kirby->language('en') ?? 'default') === true;
     }
 
     /**
