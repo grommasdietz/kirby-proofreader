@@ -651,6 +651,49 @@ final class ProofreaderTest extends TestCase
         self::assertSame('Hello...', $result['mystery']);
     }
 
+    /**
+     * Encoding a value again would report a change that no suggestion explains.
+     */
+    public function testReviewFieldsKeepsValuesWithoutCorrectionsAsTheyAreStored(): void
+    {
+        $fields = [
+            'blocks' => '[{"type": "text", "content": {"text": "<p>Grüße aus München</p>"}}]',
+            'rows'   => "- name:   Müller\n",
+        ];
+        $blueprint = [
+            'blocks' => ['type' => 'blocks', 'fieldsets' => ['text' => ['fields' => ['text' => ['type' => 'writer']]]]],
+            'rows'   => ['type' => 'structure', 'fields' => ['name' => ['type' => 'text']]],
+        ];
+
+        $review = Proofreader::reviewFields($fields, $blueprint);
+
+        self::assertSame([], $review['suggestions']);
+        self::assertSame($fields, $review['fixed']);
+    }
+
+    public function testFixedBlocksKeepUmlautsReadable(): void
+    {
+        $result = Proofreader::fixFields(
+            ['blocks' => '[{"type":"text","content":{"text":"<p>Grüße/Küsse...</p>"}}]'],
+            ['blocks' => ['type' => 'blocks', 'fieldsets' => ['text' => ['fields' => ['text' => ['type' => 'writer']]]]]],
+            ['ellipsis']
+        );
+
+        self::assertSame('[{"type":"text","content":{"text":"<p>Grüße/Küsse…</p>"}}]', $result['blocks']);
+    }
+
+    public function testReviewFieldsSuggestsEveryCorrectionInNestedFields(): void
+    {
+        $review = Proofreader::reviewFields(
+            ['rows' => [['my-note' => 'Wait...', 'title' => 'Unknown...']]],
+            ['rows' => ['type' => 'structure', 'fields' => ['my-note' => ['type' => 'text']]]],
+            ['ellipsis']
+        );
+
+        self::assertSame(['Rows -> Row 1 -> My note'], array_column($review['suggestions'], 'pathLabel'));
+        self::assertSame([['my-note' => 'Wait…', 'title' => 'Unknown...']], $review['fixed']['rows']);
+    }
+
     public function testFixFieldsHandlesEmptyInput(): void
     {
         self::assertSame([], Proofreader::fixFields([], []));

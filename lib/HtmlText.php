@@ -169,4 +169,59 @@ final class HtmlText
 
         return implode('', $parts);
     }
+
+    /**
+     * Removes what the pattern matches at the start or the end of elements.
+     * Protected content next to that edge stays in place.
+     *
+     * @param string $names Pattern for the names of the elements
+     */
+    public static function trim(string $html, string $names, string $pattern, bool $end = false): string
+    {
+        $parts = self::split($html);
+
+        if ($parts === false) {
+            return $html;
+        }
+
+        $protected = implode('|', self::PROTECTED);
+        $atEdge    = false;
+        $depth     = 0;
+        $indexes   = array_keys($parts);
+
+        // Reading backwards, closing tags open an element.
+        foreach ($end ? array_reverse($indexes) : $indexes as $index) {
+            $part = $parts[$index];
+
+            if (str_starts_with($part, '<')) {
+                if (self::isTag($part, $protected, $end === false)) {
+                    $depth = max(0, $depth - 1);
+                } elseif ($depth > 0) {
+                    continue;
+                } elseif (self::isTag($part, $names, $end)) {
+                    $atEdge = true;
+                } elseif (self::isTag($part, $names, $end === false)) {
+                    $atEdge = false;
+                } elseif (self::isTag($part, $protected, $end)) {
+                    $atEdge = false;
+                    $depth += str_ends_with($part, '/>') ? 0 : 1;
+                }
+            } elseif ($atEdge && $depth === 0) {
+                $parts[$index] = preg_replace($pattern, '', $part) ?? $part;
+                $atEdge = self::hasText($parts[$index]) === false;
+            }
+        }
+
+        return implode('', $parts);
+    }
+
+    public static function hasText(string $text): bool
+    {
+        return preg_match('/[^\p{Zs}\t\r\n]/u', $text) === 1;
+    }
+
+    private static function isTag(string $part, string $names, bool $closing): bool
+    {
+        return preg_match('/^<\s*' . ($closing ? '\/\s*' : '') . '(?:' . $names . ')\b[^>]*>/iu', $part) === 1;
+    }
 }
