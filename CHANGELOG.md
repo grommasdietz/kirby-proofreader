@@ -1,3 +1,9 @@
+## [2.0.5](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.4...v2.0.5) (2026-12-24)
+
+### Bug Fixes
+
+* check the permissions of the user for each reviewed model ([#43](https://github.com/grommasdietz/kirby-proofreader/issues/43)) ([25a5ad8](https://github.com/grommasdietz/kirby-proofreader/commit/25a5ad8964ab5b3639e141f63eabebc78bf67058))
+
 ## [2.0.4](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.3...v2.0.4) (2026-12-24)
 
 ### Bug Fixes
