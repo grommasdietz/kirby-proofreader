@@ -25,8 +25,11 @@ buttons:
 ```
 
 The Panel button resolves the current view target from Kirby's Panel API path.
-It supports site, page, file, user and account views. File views include files
+It supports site, page, file, user and account views. File views include files
 owned by the site, pages, users and the current account.
+
+Reviewing content needs access to it, and saving corrections needs the
+permission to update it.
 
 Custom Blueprint Areas are supported when
 `grommasdietz/kirby-blueprint-areas` is installed. Add the same button entry to

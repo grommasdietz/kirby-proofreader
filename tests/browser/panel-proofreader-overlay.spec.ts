@@ -210,9 +210,7 @@ test.describe("Proofreader review dialog", () => {
       const originalReload = button.$panel.view.reload;
       let reloads = 0;
       let finishReload: (() => void) | undefined;
-      button.fetchOptimize = async () => ({
-        res: { ok: true }, json: { status: "ok" },
-      });
+      button.fetchOptimize = async () => ({ status: "ok" });
       button.$panel.view.reload = () => {
         reloads++;
         return new Promise<void>((resolve) => { finishReload = resolve; });

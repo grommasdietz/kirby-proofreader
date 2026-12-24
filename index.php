@@ -42,7 +42,9 @@ App::plugin('grommasdietz/proofreader', [
             ],
         ],
     ],
-    'routes'       => require __DIR__ . '/config/routes.php',
+    'api'          => [
+        'routes' => require __DIR__ . '/config/routes.php',
+    ],
     'translations' => require __DIR__ . '/config/translations.php',
     'commands'     => require __DIR__ . '/config/commands.php',
 ]);
