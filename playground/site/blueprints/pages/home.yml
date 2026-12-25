@@ -6,13 +6,10 @@ buttons:
   status: true
   settings: true
 
-sections:
-  content:
-    type: fields
-    fields:
-      subtitle:
-        label: Subtitle
-        type: text
-      text:
-        label: Text
-        type: textarea
+fields:
+  subtitle:
+    label: Subtitle
+    type: text
+  text:
+    label: Text
+    type: textarea
