@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests\Unit;
 
@@ -15,13 +15,6 @@ final class TypographyTest extends TestCase
     {
         parent::setUp();
         $this->bootKirby();
-    }
-
-    #[DataProvider('quotationExamples')]
-    public function testQuotationContext(string $input, string $expected, string $language): void
-    {
-        self::assertSame($expected, Proofreader::fixHtml($input, ['quotes', 'apostrophes'], $language));
-        self::assertSame($expected, Proofreader::fixHtml($expected, ['quotes', 'apostrophes'], $language));
     }
 
     public static function quotationExamples(): array
@@ -48,6 +41,13 @@ final class TypographyTest extends TestCase
             'encoded apostrophe' => ['<p>It&#39;s ready</p>', '<p>It’s ready</p>', 'en'],
             'attribute values are not language attributes' => ['<p title=\'A lang="de" example\'>"Hello"</p>', '<p title=\'A lang="de" example\'>“Hello”</p>', 'en'],
         ];
+    }
+
+    #[DataProvider('quotationExamples')]
+    public function testQuotationContext(string $input, string $expected, string $language): void
+    {
+        self::assertSame($expected, Proofreader::fixHtml($input, ['quotes', 'apostrophes'], $language));
+        self::assertSame($expected, Proofreader::fixHtml($expected, ['quotes', 'apostrophes'], $language));
     }
 
     public function testRegionalTypographyUsesKirbyDefinitionsAndLocaleAliases(): void
@@ -100,15 +100,6 @@ final class TypographyTest extends TestCase
         self::assertSame($expected, Proofreader::fixHtml($input, ['spaces', 'dimensions'], 'en'));
     }
 
-    #[DataProvider('optionalExamples')]
-    public function testOptionalContentRules(string $rule, string $input, string $expected, ?string $language = null): void
-    {
-        $this->bootKirby(['options' => ['grommasdietz.proofreader.rules' => [$rule]]]);
-        self::assertSame($expected, Proofreader::fix($input, [$rule], $language));
-        self::assertSame($expected, Proofreader::fix($expected, [$rule], $language));
-        self::assertSame('<p>' . $expected . '</p>', Proofreader::fixHtml('<p>' . $input . '</p>', [$rule], $language));
-    }
-
     public static function optionalExamples(): array
     {
         return [
@@ -127,6 +118,15 @@ final class TypographyTest extends TestCase
             'symbols' => ['symbols', 'Brand(tm) Label (r) (c) 2026', "Brand™ Label® ©\u{00A0}2026"],
             'enumeration labels' => ['symbols', "(c) third item\n(r) next item", "(c) third item\n(r) next item"],
         ];
+    }
+
+    #[DataProvider('optionalExamples')]
+    public function testOptionalContentRules(string $rule, string $input, string $expected, string|null $language = null): void
+    {
+        $this->bootKirby(['options' => ['grommasdietz.proofreader.rules' => [$rule]]]);
+        self::assertSame($expected, Proofreader::fix($input, [$rule], $language));
+        self::assertSame($expected, Proofreader::fix($expected, [$rule], $language));
+        self::assertSame('<p>' . $expected . '</p>', Proofreader::fixHtml('<p>' . $input . '</p>', [$rule], $language));
     }
 
     public function testSpacesBindShortWordsAtRealHtmlParagraphEnds(): void

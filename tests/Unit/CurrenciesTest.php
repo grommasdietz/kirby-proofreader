@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests\Unit;
 
@@ -15,13 +15,6 @@ final class CurrenciesTest extends TestCase
     {
         parent::setUp();
         $this->bootKirby(['options' => ['grommasdietz.proofreader.rules' => ['currencies']]]);
-    }
-
-    #[DataProvider('prices')]
-    public function testExplicitPrices(string $input, string $expected, ?string $language): void
-    {
-        self::assertSame($expected, Proofreader::fix($input, ['currencies'], $language));
-        self::assertSame($expected, Proofreader::fix($expected, ['currencies'], $language));
     }
 
     public static function prices(): array
@@ -47,6 +40,13 @@ final class CurrenciesTest extends TestCase
             ['17.11.2026 2026-11-17 12.50 1,234 20&deg;', '17.11.2026 2026-11-17 12.50 1,234 20&deg;', 'de'],
             ['SKU-12.50€ https://example.com/12.50€', 'SKU-12.50€ https://example.com/12.50€', 'de'],
         ];
+    }
+
+    #[DataProvider('prices')]
+    public function testExplicitPrices(string $input, string $expected, string|null $language): void
+    {
+        self::assertSame($expected, Proofreader::fix($input, ['currencies'], $language));
+        self::assertSame($expected, Proofreader::fix($expected, ['currencies'], $language));
     }
 
     public function testFieldsShareThePlainNonbreakingResultAndReviewMatchesApply(): void

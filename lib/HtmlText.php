@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader;
 
@@ -33,7 +33,7 @@ final class HtmlText
     /**
      * @param callable(string, list<array{offset:int, length:int, language:?string}>, bool, bool):list<array{offset:int, length:int, value:string, anchor?:int}> $transform
      */
-    public static function transform(string $html, ?string $language, callable $transform): string
+    public static function transform(string $html, string|null $language, callable $transform): string
     {
         $parts = self::split($html);
 
@@ -174,7 +174,7 @@ final class HtmlText
      * Removes what the pattern matches at the start or the end of elements.
      * Protected content next to that edge stays in place.
      *
-     * @param string $names Pattern for the names of the elements
+     * @param $names Pattern for the names of the elements
      */
     public static function trim(string $html, string $names, string $pattern, bool $end = false): string
     {

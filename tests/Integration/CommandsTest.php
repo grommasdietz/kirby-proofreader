@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests\Integration;
 
@@ -8,6 +8,7 @@ use GrommasDietz\Proofreader\Proofreader;
 use GrommasDietz\Proofreader\Tests\TestCase;
 use Kirby\Cms\Language;
 use Kirby\Cms\User;
+use Kirby\Data\Data;
 use Kirby\Filesystem\Dir;
 
 /**
@@ -117,7 +118,7 @@ final class CommandsTest extends TestCase
         $diffs = [];
 
         foreach ($fixed as $key => $value) {
-            $origKey = (string) $key;
+            $origKey = (string)$key;
             if (isset($content[$origKey]) && $value !== $content[$origKey]) {
                 $diffs[$origKey] = ['from' => $content[$origKey], 'to' => $value];
             }
@@ -499,7 +500,7 @@ PHP;
             $fix = $this->runKirbyCli(['proofreader:fix', '--user=' . $user->email(), '--language=en', '--rules=ellipsis', '--field=text', '--publish']);
             self::assertSame(0, $fix['exitCode'], $fix['output']);
             self::assertStringContainsString('1 field(s) fixed', $fix['output']);
-            $saved = \Kirby\Data\Data::read($contentFile, 'txt');
+            $saved = Data::read($contentFile, 'txt');
             self::assertSame('<p>Profile…</p>', $saved['text']);
             self::assertSame('ISBN 978-3-123-45678-9', $saved['identifier']);
             self::assertSame($credentialHash, hash_file('sha256', $root . '/index.php'));

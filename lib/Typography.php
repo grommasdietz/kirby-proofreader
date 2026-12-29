@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader;
 
@@ -25,7 +25,7 @@ final class Typography
     private readonly array $definitions;
 
     /** @param array<string, mixed> $options */
-    private function __construct(private readonly array $options, private readonly ?string $language)
+    private function __construct(private readonly array $options, private readonly string|null $language)
     {
         $endash = $this->option('endash') ?? '–';
         $wordSpace = $this->option('space.endash') ?? "\u{2009}";
@@ -43,7 +43,7 @@ final class Typography
     }
 
     /** @param array<string, mixed> $options */
-    public static function fromOptions(array $options = [], ?string $language = null): self
+    public static function fromOptions(array $options = [], string|null $language = null): self
     {
         return new self($options, $language);
     }
@@ -71,7 +71,7 @@ final class Typography
         return new self(array_replace($options, is_array($overrides) ? $overrides : []), $language);
     }
 
-    public static function forLanguage(?string $language = null): self
+    public static function forLanguage(string|null $language = null): self
     {
         $definition = self::languageDefinition($language);
 
@@ -99,13 +99,13 @@ final class Typography
         return $this->options;
     }
 
-    public function option(string $key): ?string
+    public function option(string $key): string|null
     {
         return self::stringOption($this->options, $key);
     }
 
     /** @param array<string, mixed> $options */
-    public static function stringOption(array $options, string $key): ?string
+    public static function stringOption(array $options, string $key): string|null
     {
         $value = $options[$key] ?? null;
         if (!is_string($value) || ($value === '' && !str_starts_with($key, 'space.'))) {
@@ -116,9 +116,9 @@ final class Typography
     }
 
     /** @return array{0:string, 1:string, 2:string, 3:string}|null */
-    public function quotes(): ?array
+    public function quotes(): array|null
     {
-        $base = strtolower(explode('-', str_replace('_', '-', (string) $this->language))[0]);
+        $base = strtolower(explode('-', str_replace('_', '-', (string)$this->language))[0]);
         $fallback = self::QUOTES[$base] ?? null;
         $quotes = [];
         foreach (['doublequote.open', 'doublequote.close', 'singlequote.open', 'singlequote.close'] as $index => $key) {
@@ -140,7 +140,7 @@ final class Typography
         return is_array($options) ? $options : [];
     }
 
-    private static function languageDefinition(?string $language): ?Language
+    private static function languageDefinition(string|null $language): Language|null
     {
         $kirby = App::instance(lazy: true);
         if ($kirby === null || !$kirby->multilang() || $language === null || $language === '' || $language === 'default') {

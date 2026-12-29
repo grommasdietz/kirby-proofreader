@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 use GrommasDietz\Proofreader\Proofreader;
 use Kirby\Cms\App;
@@ -32,7 +32,7 @@ $reviewContent = static function (
     array $content,
     array $blueprintFields,
     array $body,
-    ?string $ruleLanguage
+    string|null $ruleLanguage
 ): array {
     $rules = is_array($body['rules'] ?? null)
         ? array_values(array_filter($body['rules'], 'is_string'))
@@ -59,7 +59,7 @@ $diffFields = static function (array $content, array $fixed): array {
     $diffs = [];
 
     foreach ($fixed as $key => $value) {
-        $origKey = (string) $key;
+        $origKey = (string)$key;
         if (isset($content[$origKey]) && $value !== $content[$origKey]) {
             $diffs[$origKey] = ['from' => $content[$origKey], 'to' => $value];
         }
@@ -110,8 +110,8 @@ $optimizeModel = static function (Page|Site|File|User $model) use (
         $titleKey = null;
 
         foreach (array_keys($fixed) as $key) {
-            if (strtolower((string) $key) === 'title') {
-                $titleKey = (string) $key;
+            if (strtolower((string)$key) === 'title') {
+                $titleKey = (string)$key;
                 break;
             }
         }
@@ -136,7 +136,7 @@ $optimizeModel = static function (Page|Site|File|User $model) use (
         // Titles are stored through Kirby's native action so permissions,
         // hooks and existing changes-version syncing still apply.
         if ($hasTitleChange === true && $titleKey !== null) {
-            $model = $model->changeTitle((string) $fixed[$titleKey], $languageCode);
+            $model = $model->changeTitle((string)$fixed[$titleKey], $languageCode);
             $changesVersion = $model->version('changes');
         }
 
@@ -207,7 +207,7 @@ $collectAreaFields = static function (array $layout): array {
                 if (is_array($field) === false) {
                     continue;
                 }
-                $fields[(string) $name] = $field;
+                $fields[(string)$name] = $field;
             }
         }
     }

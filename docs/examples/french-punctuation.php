@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 use GrommasDietz\Proofreader\Typography;
 
@@ -8,8 +8,8 @@ use GrommasDietz\Proofreader\Typography;
 // Missing punctuation spaces are inferred only at a following text boundary.
 return [
     'label' => 'Regional French punctuation',
-    'callback' => static function (string $text, ?string $language): string {
-        if (preg_match('/^fr(?:[-_]|$)/i', (string) $language) !== 1) {
+    'callback' => static function (string $text, string|null $language): string {
+        if (preg_match('/^fr(?:[-_]|$)/i', (string)$language) !== 1) {
             return $text;
         }
 
@@ -29,7 +29,7 @@ return [
         return preg_replace_callback(
             '/(?<=\p{L})([:;!?])(?=$|[\p{Zs}\t\r\n»”’\)\]])/u',
             static function (array $match) use ($spaces): string {
-                $mark = (string) $match[1];
+                $mark = (string)$match[1];
 
                 return ($spaces[$mark] ?? '') . $mark;
             },
