@@ -1,11 +1,11 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests;
 
-use Kirby\Cms\App;
 use GrommasDietz\Proofreader\Tests\Support\TestEnvironment;
+use Kirby\Cms\App;
 use PHPUnit\Framework\TestCase as BaseTestCase;
 
 /**

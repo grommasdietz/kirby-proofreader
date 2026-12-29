@@ -1,12 +1,12 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests\Unit;
 
 use GrommasDietz\Proofreader\Proofreader;
-use GrommasDietz\Proofreader\Typography;
 use GrommasDietz\Proofreader\Tests\TestCase;
+use GrommasDietz\Proofreader\Typography;
 use Kirby\Cms\Language;
 
 final class TypographyProfileTest extends TestCase

@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests\Unit;
 
@@ -10,14 +10,6 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class TypographyInlineTest extends TestCase
 {
-    #[DataProvider('inlineCases')]
-    public function testInlineFormattingPreservesNumericAndOperatorOwnership(string $input, string $expected, array $rules): void
-    {
-        $this->bootKirby(['options' => ['grommasdietz.proofreader.rules' => ['dashes', 'spaces', 'dimensions']]]);
-        self::assertSame($expected, Proofreader::fixHtml($input, $rules));
-        self::assertSame($expected, Proofreader::fixHtml($expected, $rules));
-    }
-
     public static function inlineCases(): array
     {
         return [
@@ -30,6 +22,14 @@ final class TypographyInlineTest extends TestCase
             'language boundary' => ['<p><em lang="de">2010</em> – 2020</p>', '<p><em lang="de">2010</em> – 2020</p>', ['spaces']],
             'code boundary' => ['<p>2010<code>-</code>2020</p>', '<p>2010<code>-</code>2020</p>', ['dashes', 'spaces']],
         ];
+    }
+
+    #[DataProvider('inlineCases')]
+    public function testInlineFormattingPreservesNumericAndOperatorOwnership(string $input, string $expected, array $rules): void
+    {
+        $this->bootKirby(['options' => ['grommasdietz.proofreader.rules' => ['dashes', 'spaces', 'dimensions']]]);
+        self::assertSame($expected, Proofreader::fixHtml($input, $rules));
+        self::assertSame($expected, Proofreader::fixHtml($expected, $rules));
     }
 
     public function testProtectionWorksAcrossInlineNodes(): void

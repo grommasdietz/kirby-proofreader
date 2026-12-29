@@ -1,10 +1,11 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests\Integration;
 
 use GrommasDietz\Proofreader\Tests\TestCase;
+use Kirby\Data\Yaml;
 use Kirby\Exception\AuthException;
 use Kirby\Exception\NotFoundException;
 use Kirby\Exception\PermissionException;
@@ -717,8 +718,8 @@ TXT);
         self::assertContains('Milestones -> Entry 1', array_column($data['suggestions'], 'pathLabel'));
         self::assertContains('Milestones -> Entry 2', array_column($data['suggestions'], 'pathLabel'));
         self::assertSame(['milestones'], $data['changedFields']);
-        self::assertContains('Review kickoff…', \Kirby\Data\Yaml::decode($data['diffs']['milestones']['to']));
-        self::assertContains('Range 2020 – 2021', \Kirby\Data\Yaml::decode($data['diffs']['milestones']['to']));
+        self::assertContains('Review kickoff…', Yaml::decode($data['diffs']['milestones']['to']));
+        self::assertContains('Range 2020 – 2021', Yaml::decode($data['diffs']['milestones']['to']));
     }
 
     public function testUsersCanBeCreatedAndDeleted(): void

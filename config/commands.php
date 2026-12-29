@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 use GrommasDietz\Proofreader\Proofreader;
 use Kirby\Cms\App;
@@ -14,7 +14,7 @@ use Kirby\Cms\User;
  *
  * @return array{Language|'default', string|null, string|null}
  */
-$resolveCliLanguage = static function (App $kirby, ?string $langCode): array {
+$resolveCliLanguage = static function (App $kirby, string|null $langCode): array {
     $language = null;
 
     if ($kirby->multilang() === true) {
@@ -31,19 +31,19 @@ $resolveCliLanguage = static function (App $kirby, ?string $langCode): array {
 /**
  * Applies typography fixes or dry-runs them for a single model.
  *
- * @param  Page|Site|User             $model
- * @param  array{Language|'default', string|null, string|null} $languageTuple
- * @param  list<string>|null     $rules
- * @param  list<string>|null     $onlyFields
- * @param  bool                  $dryRun
- * @param  bool                  $publish   Write to 'latest' instead of 'changes'
+ * @param Page|Site|User $model
+ * @param array{Language|'default', string|null, string|null} $languageTuple
+ * @param list<string>|null $rules
+ * @param list<string>|null $onlyFields
+ * @param bool $dryRun
+ * @param bool $publish Write to 'latest' instead of 'changes'
  * @return array{changed:int, suggestions:int, title:string}
  */
 $processModel = static function (
     Page|Site|User $model,
     array $languageTuple,
-    ?array $rules,
-    ?array $onlyFields,
+    array|null $rules,
+    array|null $onlyFields,
     bool $dryRun,
     bool $publish
 ): array {
@@ -71,7 +71,7 @@ $processModel = static function (
     $diffs = [];
 
     foreach ($fixed as $key => $value) {
-        $origKey = (string) $key;
+        $origKey = (string)$key;
         if (isset($content[$origKey]) && $value !== $content[$origKey]) {
             $diffs[$origKey] = ['from' => $content[$origKey], 'to' => $value];
         }
@@ -81,8 +81,8 @@ $processModel = static function (
         $titleKey = null;
 
         foreach (array_keys($fixed) as $key) {
-            if (strtolower((string) $key) === 'title') {
-                $titleKey = (string) $key;
+            if (strtolower((string)$key) === 'title') {
+                $titleKey = (string)$key;
                 break;
             }
         }
@@ -95,7 +95,7 @@ $processModel = static function (
         );
 
         if ($model instanceof User === false && $hasTitleChange === true && $titleKey !== null) {
-            $model          = $model->changeTitle((string) $fixed[$titleKey], $languageCode);
+            $model          = $model->changeTitle((string)$fixed[$titleKey], $languageCode);
             $changesVersion = $model->version('changes');
         }
 
@@ -119,7 +119,7 @@ $processModel = static function (
 /**
  * Filters pages to persisted content that can be reviewed and fixed by the CLI.
  *
- * @param  array<array-key, mixed> $pages
+ * @param array<array-key, mixed> $pages
  * @return list<Page>
  */
 $filterPersistedPages = static function (array $pages): array {
@@ -158,13 +158,13 @@ $collectRecursive = static function (Page $page) use ($filterPersistedPages): ar
     return $filterPersistedPages(array_merge([$page], $page->index()->values()));
 };
 
-$parseCliRules = static function (?string $rulesArg): ?array {
+$parseCliRules = static function (string|null $rulesArg): array|null {
     return $rulesArg !== null
         ? array_values(array_filter(array_map('trim', explode(',', $rulesArg))))
         : null;
 };
 
-$optionalCliString = static function (mixed $value): ?string {
+$optionalCliString = static function (mixed $value): string|null {
     return is_string($value) && $value !== '' ? $value : null;
 };
 
@@ -235,12 +235,12 @@ return [
             // --- flags -------------------------------------------------------
             $users     = (bool)($cli->arg('users') ?? false);
             $userId    = $optionalCliString($cli->arg('user'));
-            $pageId    = (string) $cli->arg('page');
-            $all       = (bool)   ($cli->arg('all')       ?? false);
-            $children  = (bool)   ($cli->arg('children')  ?? false);
-            $recursive = (bool)   ($cli->arg('recursive') ?? false);
-            $publish   = (bool)   ($cli->arg('publish')   ?? false);
-            $dryRun    = (bool)   ($cli->arg('dry-run')   ?? false);
+            $pageId    = (string)$cli->arg('page');
+            $all       = (bool)($cli->arg('all')       ?? false);
+            $children  = (bool)($cli->arg('children')  ?? false);
+            $recursive = (bool)($cli->arg('recursive') ?? false);
+            $publish   = (bool)($cli->arg('publish')   ?? false);
+            $dryRun    = (bool)($cli->arg('dry-run')   ?? false);
             $langCode  = $optionalCliString($cli->arg('language'));
             $rulesArg  = $optionalCliString($cli->arg('rules'));
             $rules     = $parseCliRules($rulesArg);
@@ -363,10 +363,10 @@ return [
 
             $users     = (bool)($cli->arg('users') ?? false);
             $userId    = $optionalCliString($cli->arg('user'));
-            $pageId    = (string) $cli->arg('page');
-            $all       = (bool)   ($cli->arg('all')       ?? false);
-            $children  = (bool)   ($cli->arg('children')  ?? false);
-            $recursive = (bool)   ($cli->arg('recursive') ?? false);
+            $pageId    = (string)$cli->arg('page');
+            $all       = (bool)($cli->arg('all')       ?? false);
+            $children  = (bool)($cli->arg('children')  ?? false);
+            $recursive = (bool)($cli->arg('recursive') ?? false);
             $langCode  = $optionalCliString($cli->arg('language'));
             $rulesArg  = $optionalCliString($cli->arg('rules'));
             $rules     = $parseCliRules($rulesArg);
@@ -471,7 +471,7 @@ return [
                     return;
                 }
 
-                $cli->out("{$totalSuggestions} suggestion(s) across " . count($models) . " model(s).");
+                $cli->out("{$totalSuggestions} suggestion(s) across " . count($models) . ' model(s).');
                 return;
             }
 

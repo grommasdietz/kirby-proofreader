@@ -1,6 +1,6 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader;
 
@@ -109,7 +109,6 @@ final class Proofreader
         "y\u{0301}" => 'ý',
         "y\u{0308}" => 'ÿ',
     ];
-
     private const PARAGRAPH_HTML_TAG_PATTERN = 'p|li|h[1-6]|blockquote|figcaption|td|th';
     private const HTML_BLANK_PATTERN = '(?:[\p{Zs}\t\r\n]|&nbsp;?|&#0*160;?|&#x0*a0;?)';
 
@@ -177,7 +176,7 @@ final class Proofreader
      * Already-correct en/em-dashes are also normalised if the context
      * dictates a different dash.
      */
-    public static function fixDashes(string $text, ?string $language = null): string
+    public static function fixDashes(string $text, string|null $language = null): string
     {
         return self::withTypographyProfiles(static function () use ($text, $language): string {
             return self::fixDashSpacing(self::fixDashCharacters($text, $language), $language);
@@ -188,7 +187,7 @@ final class Proofreader
      * Replaces hyphens/dashes with the correct dash character only and keeps
      * existing spacing for the spaces rule.
      */
-    public static function fixDashCharacters(string $text, ?string $language = null): string
+    public static function fixDashCharacters(string $text, string|null $language = null): string
     {
         return self::replaceTextChanges($text, self::dashChanges($text, $language, true));
     }
@@ -196,7 +195,7 @@ final class Proofreader
     /**
      * Normalises spacing around existing en/em dashes.
      */
-    public static function fixDashSpacing(string $text, ?string $language = null): string
+    public static function fixDashSpacing(string $text, string|null $language = null): string
     {
         return self::replaceTextChanges($text, self::dashChanges($text, $language, false));
     }
@@ -207,7 +206,7 @@ final class Proofreader
      *
      * @return list<array{offset:int, length:int, value:string, anchor?:int}>
      */
-    private static function dashChanges(string $text, ?string $language, bool $characters): array
+    private static function dashChanges(string $text, string|null $language, bool $characters): array
     {
         $profile = self::typography($language);
         $range = $profile->definition('range');
@@ -289,7 +288,7 @@ final class Proofreader
     /**
      * @param list<array{offset:int, length:int, value:string, anchor?:int}> $changes
      */
-    private static function addTextChange(array &$changes, string $original, int $offset, string $value, ?int $anchor = null): void
+    private static function addTextChange(array &$changes, string $original, int $offset, string $value, int|null $anchor = null): void
     {
         if ($original === $value) {
             return;
@@ -304,7 +303,7 @@ final class Proofreader
     /**
      * Replaces straight quote pairs and apostrophes with language-aware marks.
      */
-    public static function fixQuotes(string $text, ?string $language = null): string
+    public static function fixQuotes(string $text, string|null $language = null): string
     {
         return self::fixApostrophes(self::fixQuotePairs($text, $language), $language);
     }
@@ -312,7 +311,7 @@ final class Proofreader
     /**
      * Replaces straight quote pairs with language-aware marks.
      */
-    public static function fixQuotePairs(string $text, ?string $language = null): string
+    public static function fixQuotePairs(string $text, string|null $language = null): string
     {
         return self::replaceTextChanges($text, self::quotePairChanges(
             $text,
@@ -341,9 +340,9 @@ final class Proofreader
             }
 
             if ($quote === "'" && (
-                preg_match('/\p{L}$/u', $before) === 1 && preg_match('/^\p{L}/u', $after) === 1
-                || self::isOpeningOmission($after, $language)
-                || preg_match('/(?:^|[^\p{L}])\'n$/iu', $before) === 1
+                preg_match('/\p{L}$/u', $before) === 1 && preg_match('/^\p{L}/u', $after) === 1 ||
+                self::isOpeningOmission($after, $language) ||
+                preg_match('/(?:^|[^\p{L}])\'n$/iu', $before) === 1
             )) {
                 continue;
             }
@@ -372,7 +371,7 @@ final class Proofreader
         return $changes;
     }
 
-    private static function isOpeningOmission(string $after, ?string $language): bool
+    private static function isOpeningOmission(string $after, string|null $language): bool
     {
         if (preg_match('/^\d{2}(?:s|er(?:n)?)?(?![\p{L}\p{N}]|\')/u', $after) === 1 || preg_match('/^n\'(?!\p{L})/iu', $after) === 1) {
             return true;
@@ -391,7 +390,7 @@ final class Proofreader
     /**
      * @param list<array{offset:int, length:int, language:?string}> $nodes
      */
-    private static function languageAtOffset(array $nodes, int $offset): ?string
+    private static function languageAtOffset(array $nodes, int $offset): string|null
     {
         foreach ($nodes as $node) {
             if ($offset >= $node['offset'] && $offset < $node['offset'] + $node['length']) {
@@ -437,7 +436,7 @@ final class Proofreader
     /**
      * Replaces apostrophes in words with the typographic apostrophe.
      */
-    public static function fixApostrophes(string $text, ?string $language = null): string
+    public static function fixApostrophes(string $text, string|null $language = null): string
     {
         $text = preg_replace('/(?<=\p{L})(?:&apos;|&#0*39;|&#x0*27;)(?=\p{L})/iu', self::APOSTROPHE, $text) ?? $text;
         $text = preg_replace('/(?<!\p{L})\'n\'(?!\p{L})/iu', '’n’', $text) ?? $text;
@@ -561,7 +560,7 @@ final class Proofreader
      * Removes regular spaces before punctuation. French keeps spacing before
      * high punctuation marks, so only comma/period cleanup is applied there.
      */
-    public static function fixPunctuationSpacing(string $text, ?string $language = null): string
+    public static function fixPunctuationSpacing(string $text, string|null $language = null): string
     {
         $result = preg_replace('/[ \t]+([,.])/u', '$1', $text) ?? $text;
 
@@ -612,13 +611,13 @@ final class Proofreader
     /**
      * Replaces dimension separators like "5 x 5 cm" with a multiplication sign.
      */
-    public static function fixDimensions(string $text, ?string $language = null): string
+    public static function fixDimensions(string $text, string|null $language = null): string
     {
         return self::replaceTextChanges($text, self::dimensionChanges($text, $language));
     }
 
     /** @return list<array{offset:int, length:int, value:string, anchor?:int}> */
-    private static function dimensionChanges(string $text, ?string $language): array
+    private static function dimensionChanges(string $text, string|null $language): array
     {
         $profile = self::typography($language);
         $definition = $profile->definition('dimension');
@@ -653,7 +652,7 @@ final class Proofreader
      * Joins recognized German multi-part abbreviations; identifiers and
      * arbitrary initials are deliberately not inferred as abbreviations.
      */
-    public static function fixAbbreviations(string $text, ?string $language = null): string
+    public static function fixAbbreviations(string $text, string|null $language = null): string
     {
         if (self::baseLanguageCode($language) !== 'de') {
             return $text;
@@ -704,7 +703,7 @@ final class Proofreader
     }
 
     /** Normalize explicit prices: localized decimals and a nonbreaking currency gap. */
-    public static function fixCurrencies(string $text, ?string $language = null): string
+    public static function fixCurrencies(string $text, string|null $language = null): string
     {
         return self::replaceTextChanges($text, self::currencyChanges($text, $language));
     }
@@ -712,7 +711,7 @@ final class Proofreader
     /**
      * @return list<array{offset:int, length:int, value:string, anchor?:int}>
      */
-    private static function currencyChanges(string $text, ?string $language): array
+    private static function currencyChanges(string $text, string|null $language): array
     {
         $gap = '(?:[\p{Zs}\t]|&(?:nbsp|thinsp|hairsp);|&#(?:0*(?:160|8239|8201|8202)|x0*(?:a0|202f|2009|200a));)*';
         $currency = '(?:\p{Sc}|(?i:&(?:euro|pound|yen|cent|curren|dollar);|&#(?:0*(?:36|162|163|164|165|8364)|x0*(?:24|a2|a3|a4|a5|20ac));)|EUR|USD|GBP|CHF|JPY|CAD|AUD)';
@@ -764,7 +763,7 @@ final class Proofreader
     }
 
     /** Convert only recognizable one/two-digit fractions; preserve ambiguous amounts. */
-    private static function currencyNumber(string $number, ?string $language): string
+    private static function currencyNumber(string $number, string|null $language): string
     {
         $base = self::baseLanguageCode($language);
         $decimal = self::typography($language)->option('decimal.currency') ?? match ($base) {
@@ -853,8 +852,8 @@ final class Proofreader
      */
     public static function fix(
         string $text,
-        ?array $rules = null,
-        ?string $language = null
+        array|null $rules = null,
+        string|null $language = null
     ): string {
         return self::withTypographyProfiles(static function () use ($text, $rules, $language): string {
             return self::fixText($text, $rules, $language, true, true, false);
@@ -866,8 +865,8 @@ final class Proofreader
      */
     private static function fixText(
         string $text,
-        ?array $rules,
-        ?string $language,
+        array|null $rules,
+        string|null $language,
         bool $trimParagraphEdges,
         bool $leadingNbspAtParagraphStart,
         bool $leadingNbspAfterSentence
@@ -897,8 +896,8 @@ final class Proofreader
      */
     public static function fixHtml(
         string $html,
-        ?array $rules = null,
-        ?string $language = null
+        array|null $rules = null,
+        string|null $language = null
     ): string {
         return self::withTypographyProfiles(static function () use ($html, $rules, $language): string {
             foreach (self::normaliseRules($rules) as $rule) {
@@ -1067,7 +1066,7 @@ final class Proofreader
         return $result ?? $html;
     }
 
-    private static function lastNonWhitespaceCharacter(string $text): ?string
+    private static function lastNonWhitespaceCharacter(string $text): string|null
     {
         if (preg_match('/([^\p{Zs}\t\r\n])[\p{Zs}\t\r\n]*$/u', $text, $m) !== 1) {
             return null;
@@ -1178,7 +1177,7 @@ final class Proofreader
      * @param list<string>|null $rules
      * @return list<string>
      */
-    private static function normaliseRules(?array $rules): array
+    private static function normaliseRules(array|null $rules): array
     {
         $configured = self::configuredRuleDefinitions();
         $source = $rules ?? array_keys($configured);
@@ -1274,7 +1273,7 @@ final class Proofreader
     /**
      * @return array{name:string, label:string|null, callback:callable|null, builtin:bool, enabled:bool}|null
      */
-    private static function ruleDefinitionFromConfig(int|string $key, mixed $value): ?array
+    private static function ruleDefinitionFromConfig(int|string $key, mixed $value): array|null
     {
         $name = null;
         $label = null;
@@ -1325,7 +1324,7 @@ final class Proofreader
     /**
      * @param array<string, mixed> $definition
      */
-    private static function ruleCallbackFromConfig(array $definition): ?callable
+    private static function ruleCallbackFromConfig(array $definition): callable|null
     {
         if (is_callable($definition['callback'] ?? null)) {
             return $definition['callback'];
@@ -1360,8 +1359,8 @@ final class Proofreader
     private static function applyConfiguredRuleCallback(
         string $text,
         string $rule,
-        ?string $language
-    ): ?string {
+        string|null $language
+    ): string|null {
         $callback = self::configuredRuleDefinitions()[$rule]['callback'] ?? null;
 
         if (is_callable($callback) === false) {
@@ -1376,7 +1375,7 @@ final class Proofreader
     /**
      * @internal
      */
-    public static function option(string $name, ?array $default = null): mixed
+    public static function option(string $name, array|null $default = null): mixed
     {
         try {
             $app = App::instance(lazy: true);
@@ -1390,7 +1389,7 @@ final class Proofreader
     private static function applyRule(
         string $text,
         string $rule,
-        ?string $language = null,
+        string|null $language = null,
         bool $trimParagraphEdges = true,
         bool $leadingNbspAtParagraphStart = true,
         bool $leadingNbspAfterSentence = false
@@ -1426,7 +1425,7 @@ final class Proofreader
 
     private static function fixSpaces(
         string $text,
-        ?string $language,
+        string|null $language,
         bool $trimParagraphEdges,
         bool $leadingNbspAtParagraphStart,
         bool $leadingNbspAfterSentence
@@ -1449,39 +1448,39 @@ final class Proofreader
     }
 
     /** @return array{0:string, 1:string, 2:string, 3:string}|null */
-    private static function quotesForLanguage(?string $language): ?array
+    private static function quotesForLanguage(string|null $language): array|null
     {
         return self::typography($language)->quotes();
     }
 
-    private static function isFrenchLanguage(?string $language): bool
+    private static function isFrenchLanguage(string|null $language): bool
     {
         return self::baseLanguageCode($language) === 'fr';
     }
 
-    private static function baseLanguageCode(?string $language): string
+    private static function baseLanguageCode(string|null $language): string
     {
-        $code = strtolower((string) ($language ?? ''));
+        $code = strtolower((string)($language ?? ''));
 
         return preg_replace('/[_-].*$/', '', $code) ?? $code;
     }
 
     /** @return array<string, mixed> */
-    private static function smartypantsOptionsForLanguage(?string $language): array
+    private static function smartypantsOptionsForLanguage(string|null $language): array
     {
         return self::typography($language)->options();
     }
 
     /** @param array<string, mixed> $options */
-    private static function smartypantsStringOption(array $options, string $key): ?string
+    private static function smartypantsStringOption(array $options, string $key): string|null
     {
         return Typography::stringOption($options, $key);
     }
 
     /** @var array<string, Typography>|null Operation-local snapshots, cleared in finally. */
-    private static ?array $typographyProfiles = null;
+    private static array|null $typographyProfiles = null;
 
-    private static function typography(?string $language): Typography
+    private static function typography(string|null $language): Typography
     {
         if (self::$typographyProfiles === null) {
             return Typography::forLanguage($language);
@@ -1526,18 +1525,18 @@ final class Proofreader
      * are returned unchanged. Fields absent from the blueprint are also passed
      * through unless included by name.
      *
-     * @param  array<string, mixed>                $fields          Content key-value pairs
-     * @param  array<array-key, mixed>             $blueprintFields Blueprint field definitions indexed by field name
-     * @param  list<string>|null                   $rules           Enabled rule names
-     * @param  list<string>|null                   $onlyFields      Top-level field names to process
+     * @param array<string, mixed> $fields Content key-value pairs
+     * @param array<array-key, mixed> $blueprintFields Blueprint field definitions indexed by field name
+     * @param list<string>|null $rules Enabled rule names
+     * @param list<string>|null $onlyFields Top-level field names to process
      * @return array<string, mixed>
      */
     public static function fixFields(
         array $fields,
         array $blueprintFields,
-        ?array $rules = null,
-        ?string $language = null,
-        ?array $onlyFields = null
+        array|null $rules = null,
+        string|null $language = null,
+        array|null $onlyFields = null
     ): array {
         return self::reviewFields($fields, $blueprintFields, $rules, $language, $onlyFields)['fixed'];
     }
@@ -1545,18 +1544,18 @@ final class Proofreader
     /**
      * Builds editor-facing suggestions and the resulting fixed content.
      *
-     * @param  array<string, mixed>                $fields
-     * @param  array<array-key, mixed>             $blueprintFields
-     * @param  list<string>|null                   $rules
-     * @param  list<string>|null                   $onlyFields
+     * @param array<string, mixed> $fields
+     * @param array<array-key, mixed> $blueprintFields
+     * @param list<string>|null $rules
+     * @param list<string>|null $onlyFields
      * @return array{rules:list<string>, suggestions:list<array<string, string>>, fixed:array<string, mixed>}
      */
     public static function reviewFields(
         array $fields,
         array $blueprintFields,
-        ?array $rules = null,
-        ?string $language = null,
-        ?array $onlyFields = null
+        array|null $rules = null,
+        string|null $language = null,
+        array|null $onlyFields = null
     ): array {
         return self::withTypographyProfiles(static function () use ($fields, $blueprintFields, $rules, $language, $onlyFields): array {
             $rules  = self::normaliseRules($rules);
@@ -1576,16 +1575,16 @@ final class Proofreader
      * Applies typography fixes to decoded structure rows.
      *
      * @template TKey of array-key
-     * @param  array<TKey, mixed>                  $rows
-     * @param  array<string, array<string, mixed>> $subFields
-     * @param  list<string>|null                   $rules
+     * @param array<TKey, mixed> $rows
+     * @param array<string, array<string, mixed>> $subFields
+     * @param list<string>|null $rules
      * @return array<TKey, mixed>
      */
     public static function processStructureRows(
         array $rows,
         array $subFields,
-        ?array $rules = null,
-        ?string $language = null
+        array|null $rules = null,
+        string|null $language = null
     ): array {
         return self::withTypographyProfiles(
             static fn (): array => (new Fields(self::normaliseRules($rules), $language))->rows($rows, $subFields)
@@ -1600,16 +1599,16 @@ final class Proofreader
      * tabbed `tabs[*].fields` layouts).
      *
      * @template TKey of array-key
-     * @param  array<TKey, mixed>                  $blocks
-     * @param  array<string|int, mixed>            $fieldsets
-     * @param  list<string>|null                   $rules
+     * @param array<TKey, mixed> $blocks
+     * @param array<string|int, mixed> $fieldsets
+     * @param list<string>|null $rules
      * @return array<TKey, mixed>
      */
     public static function processBlocks(
         array $blocks,
         array $fieldsets,
-        ?array $rules = null,
-        ?string $language = null
+        array|null $rules = null,
+        string|null $language = null
     ): array {
         return self::withTypographyProfiles(
             static fn (): array => (new Fields(self::normaliseRules($rules), $language))->blocks($blocks, $fieldsets)

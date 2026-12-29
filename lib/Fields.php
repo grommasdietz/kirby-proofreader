@@ -1,11 +1,10 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader;
 
 use Kirby\Blueprint\Blueprint;
-use Kirby\Cms\App;
 use Kirby\Data\Json;
 use Kirby\Data\Yaml;
 use Kirby\Toolkit\I18n;
@@ -44,7 +43,7 @@ final class Fields
      */
     public function __construct(
         private readonly array $rules,
-        private readonly ?string $language
+        private readonly string|null $language
     ) {
     }
 
@@ -60,12 +59,12 @@ final class Fields
      * Fixes the content of a model. Fields without a definition
      * stay as they are unless they are included by name.
      *
-     * @param  array<array-key, mixed> $content
-     * @param  array<array-key, mixed> $definitions
-     * @param  list<string>|null       $only
+     * @param array<array-key, mixed> $content
+     * @param array<array-key, mixed> $definitions
+     * @param list<string>|null $only
      * @return array<array-key, mixed>
      */
-    public function content(array $content, array $definitions, ?array $only = null): array
+    public function content(array $content, array $definitions, array|null $only = null): array
     {
         $definitions = self::definitions($definitions);
         $definitions['title'] ??= ['label' => I18n::translate('title', 'Title'), 'type' => 'text'];
@@ -75,7 +74,7 @@ final class Fields
             $only = array_map(self::key(...), $only);
             $selected = array_filter(
                 $content,
-                static fn (int|string $name): bool => in_array(self::key((string) $name), $only, true),
+                static fn (int|string $name): bool => in_array(self::key((string)$name), $only, true),
                 ARRAY_FILTER_USE_KEY
             );
         }
@@ -85,12 +84,12 @@ final class Fields
 
     /**
      * @template TKey of array-key
-     * @param  array<TKey, mixed>      $rows
-     * @param  array<array-key, mixed> $definitions
-     * @param  Location|null           $at
+     * @param array<TKey, mixed> $rows
+     * @param array<array-key, mixed> $definitions
+     * @param Location|null $at
      * @return array<TKey, mixed>
      */
-    public function rows(array $rows, array $definitions, ?array $at = null): array
+    public function rows(array $rows, array $definitions, array|null $at = null): array
     {
         $definitions = self::definitions($definitions);
 
@@ -99,7 +98,7 @@ final class Fields
                 $rows[$key] = $this->values(
                     $rows[$key],
                     $definitions,
-                    self::locate($at, (string) $index, 'Row ' . ($index + 1))
+                    self::locate($at, (string)$index, 'Row ' . ($index + 1))
                 );
             }
         }
@@ -109,12 +108,12 @@ final class Fields
 
     /**
      * @template TKey of array-key
-     * @param  array<TKey, mixed>      $blocks
-     * @param  array<array-key, mixed> $fieldsets
-     * @param  Location|null           $at
+     * @param array<TKey, mixed> $blocks
+     * @param array<array-key, mixed> $fieldsets
+     * @param Location|null $at
      * @return array<TKey, mixed>
      */
-    public function blocks(array $blocks, array $fieldsets, ?array $at = null): array
+    public function blocks(array $blocks, array $fieldsets, array|null $at = null): array
     {
         foreach (array_keys($blocks) as $index => $key) {
             $block = $blocks[$key];
@@ -123,7 +122,7 @@ final class Fields
                 continue;
             }
 
-            $type     = (string) ($block['type'] ?? '');
+            $type     = (string)($block['type'] ?? '');
             $fieldset = self::fieldset($fieldsets, $type);
             $label    = self::label($fieldset['name'] ?? $fieldset['label'] ?? null, $type);
 
@@ -139,9 +138,9 @@ final class Fields
     }
 
     /**
-     * @param  array<array-key, mixed> $layout
-     * @param  array<array-key, mixed> $fieldsets
-     * @param  Location                $at
+     * @param array<array-key, mixed> $layout
+     * @param array<array-key, mixed> $fieldsets
+     * @param Location $at
      * @return array<array-key, mixed>
      */
     private function layout(array $layout, array $fieldsets, array $at): array
@@ -173,8 +172,8 @@ final class Fields
     }
 
     /**
-     * @param  array<array-key, mixed> $entries
-     * @param  Location                $at
+     * @param array<array-key, mixed> $entries
+     * @param Location $at
      * @return array<array-key, mixed>
      */
     private function entries(array $entries, mixed $definition, array $at): array
@@ -191,7 +190,7 @@ final class Fields
                     $entries[$key],
                     $format,
                     $definition,
-                    self::locate($at, (string) $index, 'Entry ' . ($index + 1))
+                    self::locate($at, (string)$index, 'Entry ' . ($index + 1))
                 );
             }
         }
@@ -201,15 +200,15 @@ final class Fields
 
     /**
      * @template TKey of array-key
-     * @param  array<TKey, mixed>                  $values
-     * @param  array<string, array<string, mixed>> $definitions
-     * @param  Location|null                       $at
+     * @param array<TKey, mixed> $values
+     * @param array<string, array<string, mixed>> $definitions
+     * @param Location|null $at
      * @return array<TKey, mixed>
      */
-    private function values(array $values, array $definitions, ?array $at = null): array
+    private function values(array $values, array $definitions, array|null $at = null): array
     {
         foreach ($values as $key => $value) {
-            $name       = (string) $key;
+            $name       = (string)$key;
             $definition = $definitions[self::key($name)] ?? [];
             $format     = self::format($name, $definition);
 
@@ -224,7 +223,7 @@ final class Fields
 
     /**
      * @param array<string, mixed> $definition
-     * @param Location             $at
+     * @param Location $at
      */
     private function value(mixed $value, string $format, array $definition, array $at): mixed
     {
@@ -293,10 +292,10 @@ final class Fields
     }
 
     /**
-     * @param  Location|null $parent
+     * @param Location|null $parent
      * @return Location
      */
-    private static function locate(?array $parent, string $path, string $label): array
+    private static function locate(array|null $parent, string $path, string $label): array
     {
         return [
             'field'      => $parent['field'] ?? $path,
@@ -311,7 +310,7 @@ final class Fields
      *
      * @param array<string, mixed> $definition
      */
-    private static function format(string $name, array $definition): ?string
+    private static function format(string $name, array $definition): string|null
     {
         $type    = is_string($definition['type'] ?? null) ? $definition['type'] : '';
         $default = self::FORMATS[strtolower($type)] ?? null;
@@ -366,7 +365,7 @@ final class Fields
     }
 
     /**
-     * @param  array<array-key, mixed> $fieldsets
+     * @param array<array-key, mixed> $fieldsets
      * @return array<string, mixed>
      */
     private static function fieldset(array $fieldsets, string $type): array
@@ -381,7 +380,7 @@ final class Fields
     }
 
     /**
-     * @param  array<string, mixed> $fieldset
+     * @param array<string, mixed> $fieldset
      * @return array<string, array<string, mixed>>
      */
     private static function fieldsetFields(array $fieldset): array
@@ -399,7 +398,7 @@ final class Fields
     }
 
     /**
-     * @param  array<array-key, mixed> $fields
+     * @param array<array-key, mixed> $fields
      * @return array<string, array<string, mixed>>
      */
     private static function definitions(array $fields): array
@@ -410,7 +409,7 @@ final class Fields
             $definition = self::definition($definition);
 
             if ($definition !== null) {
-                $definitions[self::key((string) $name)] = $definition;
+                $definitions[self::key((string)$name)] = $definition;
             }
         }
 
@@ -420,7 +419,7 @@ final class Fields
     /**
      * @return array<string, mixed>|null
      */
-    private static function definition(mixed $definition): ?array
+    private static function definition(mixed $definition): array|null
     {
         if (is_string($definition)) {
             $definition = ['extends' => $definition];
@@ -448,7 +447,7 @@ final class Fields
 
         return is_string($text) && $text !== ''
             ? $text
-            : ucfirst((string) preg_replace('/[-_]+/', ' ', $name));
+            : ucfirst((string)preg_replace('/[-_]+/', ' ', $name));
     }
 
     private static function preview(string $text, string $format): string
@@ -457,11 +456,11 @@ final class Fields
             return $text;
         }
 
-        $text = (string) preg_replace('/<br\s*\/?>/iu', "\n", $text);
-        $text = (string) preg_replace('/<\/(?:p|div|li|h[1-6]|blockquote|ul|ol)>/iu', "$0\n", $text);
+        $text = (string)preg_replace('/<br\s*\/?>/iu', "\n", $text);
+        $text = (string)preg_replace('/<\/(?:p|div|li|h[1-6]|blockquote|ul|ol)>/iu', "$0\n", $text);
         $text = html_entity_decode(trim(strip_tags($text)), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = (string) preg_replace('/[ \t]*\R[ \t]*/u', "\n", $text);
+        $text = (string)preg_replace('/[ \t]*\R[ \t]*/u', "\n", $text);
 
-        return (string) preg_replace("/\n{3,}/u", "\n\n", $text);
+        return (string)preg_replace("/\n{3,}/u", "\n\n", $text);
     }
 }

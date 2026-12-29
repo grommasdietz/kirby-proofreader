@@ -1,28 +1,16 @@
 <?php
 
-declare(strict_types=1);
+declare(strict_types = 1);
 
 namespace GrommasDietz\Proofreader\Tests\Unit;
 
 use GrommasDietz\Proofreader\Proofreader;
-use PHPUnit\Framework\Attributes\DataProvider;
 use GrommasDietz\Proofreader\Tests\TestCase;
+use Kirby\Data\Yaml;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ProofreaderTest extends TestCase
 {
-    // -------------------------------------------------------------------------
-    // fixUnicodeComposition
-    // -------------------------------------------------------------------------
-
-    /**
-     * @dataProvider unicodeCompositionProvider
-     */
-    #[DataProvider('unicodeCompositionProvider')]
-    public function testFixUnicodeComposition(string $input, string $expected): void
-    {
-        self::assertSame($expected, Proofreader::fixUnicodeComposition($input));
-    }
-
     public static function unicodeCompositionProvider(): array
     {
         return [
@@ -33,6 +21,15 @@ final class ProofreaderTest extends TestCase
             'already composed'    => ['Mädchen', 'Mädchen'],
             'plain text'          => ['Editorial text', 'Editorial text'],
         ];
+    }
+    // -------------------------------------------------------------------------
+    // fixUnicodeComposition
+    // -------------------------------------------------------------------------
+
+    #[DataProvider('unicodeCompositionProvider')]
+    public function testFixUnicodeComposition(string $input, string $expected): void
+    {
+        self::assertSame($expected, Proofreader::fixUnicodeComposition($input));
     }
 
     public function testReviewFieldsMatchesDashedContentKeysToUnderscoredBlueprintFields(): void
@@ -48,19 +45,6 @@ final class ProofreaderTest extends TestCase
         self::assertCount(1, $review['suggestions']);
         self::assertSame('portrait-layout', $review['suggestions'][0]['field']);
         self::assertSame('Portrait', $review['suggestions'][0]['fieldLabel']);
-    }
-
-    // -------------------------------------------------------------------------
-    // fixEllipsis
-    // -------------------------------------------------------------------------
-
-    /**
-     * @dataProvider ellipsisProvider
-     */
-    #[DataProvider('ellipsisProvider')]
-    public function testFixEllipsis(string $input, string $expected): void
-    {
-        self::assertSame($expected, Proofreader::fixEllipsis($input));
     }
 
     public static function ellipsisProvider(): array
@@ -80,16 +64,13 @@ final class ProofreaderTest extends TestCase
     }
 
     // -------------------------------------------------------------------------
-    // fixDashes
+    // fixEllipsis
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider dashProvider
-     */
-    #[DataProvider('dashProvider')]
-    public function testFixDashes(string $input, string $expected): void
+    #[DataProvider('ellipsisProvider')]
+    public function testFixEllipsis(string $input, string $expected): void
     {
-        self::assertSame($expected, Proofreader::fixDashes($input));
+        self::assertSame($expected, Proofreader::fixEllipsis($input));
     }
 
     public static function dashProvider(): array
@@ -126,6 +107,16 @@ final class ProofreaderTest extends TestCase
             'identifier' => ['SKU-2-3', 'SKU-2-3'],
             'minus sign' => ['5 − 3', '5 − 3'],
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // fixDashes
+    // -------------------------------------------------------------------------
+
+    #[DataProvider('dashProvider')]
+    public function testFixDashes(string $input, string $expected): void
+    {
+        self::assertSame($expected, Proofreader::fixDashes($input));
     }
 
     public function testDashSpacingIsIdempotentWithMixedContexts(): void
@@ -257,19 +248,6 @@ final class ProofreaderTest extends TestCase
         );
     }
 
-    // -------------------------------------------------------------------------
-    // fixLeadingNbsp
-    // -------------------------------------------------------------------------
-
-    /**
-     * @dataProvider leadingNbspProvider
-     */
-    #[DataProvider('leadingNbspProvider')]
-    public function testFixLeadingNbsp(string $input, string $expected): void
-    {
-        self::assertSame($expected, Proofreader::fixLeadingNbsp($input));
-    }
-
     public static function leadingNbspProvider(): array
     {
         $nbsp = "\u{00A0}";
@@ -280,28 +258,25 @@ final class ProofreaderTest extends TestCase
             '3-letter word at paragraph start' => ['The text', 'The text'],
             '4-letter word at paragraph start' => ['with review', 'with review'],
             'multiple selected words after paragraph start' => ['I go to review', 'I go to review'],
-            'short sentence starter'  => ["Done. It was ready", "Done. It{$nbsp}was ready"],
+            'short sentence starter'  => ['Done. It was ready', "Done. It{$nbsp}was ready"],
             'short word after paragraph break' => ["Done.\nIt was ready", "Done.\nIt was ready"],
-            'short article'           => ["This is a word", "This is a{$nbsp}word"],
+            'short article'           => ['This is a word', "This is a{$nbsp}word"],
             'excluded short words'    => ['and be for now', 'and be for now'],
             'tab separator at paragraph start' => ["in\treview", "in\treview"],
-            'indented paragraph start' => ["  I went", "  I went"],
+            'indented paragraph start' => ['  I went', '  I went'],
             'already nbsp'            => ["in{$nbsp}review", "in{$nbsp}review"],
             'empty string'            => ['', ''],
         ];
     }
 
     // -------------------------------------------------------------------------
-    // fixTrailingNbsp
+    // fixLeadingNbsp
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider trailingNbspProvider
-     */
-    #[DataProvider('trailingNbspProvider')]
-    public function testFixTrailingNbsp(string $input, string $expected): void
+    #[DataProvider('leadingNbspProvider')]
+    public function testFixLeadingNbsp(string $input, string $expected): void
     {
-        self::assertSame($expected, Proofreader::fixTrailingNbsp($input));
+        self::assertSame($expected, Proofreader::fixLeadingNbsp($input));
     }
 
     public static function trailingNbspProvider(): array
@@ -309,29 +284,26 @@ final class ProofreaderTest extends TestCase
         $nbsp = "\u{00A0}";
 
         return [
-            'short word before period'  => ["go to it.", "go to{$nbsp}it."],
-            'short word before comma'   => ["nice, yes, so.", "nice, yes,{$nbsp}so."],
-            'short word at end'         => ["go to it", "go to{$nbsp}it"],
-            'short paragraph end'       => ["A longer paragraph to me", "A longer paragraph to{$nbsp}me"],
+            'short word before period'  => ['go to it.', "go to{$nbsp}it."],
+            'short word before comma'   => ['nice, yes, so.', "nice, yes,{$nbsp}so."],
+            'short word at end'         => ['go to it', "go to{$nbsp}it"],
+            'short paragraph end'       => ['A longer paragraph to me', "A longer paragraph to{$nbsp}me"],
             'excluded trailing words'   => ['done for and be', 'done for and be'],
-            '4-letter paragraph end'    => ["let them", "let{$nbsp}them"],
-            'short word before exclaim' => ["Done, yes!", "Done,{$nbsp}yes!"],
+            '4-letter paragraph end'    => ['let them', "let{$nbsp}them"],
+            'short word before exclaim' => ['Done, yes!', "Done,{$nbsp}yes!"],
             'multiline'                 => ["line one it\nline two", "line one{$nbsp}it\nline{$nbsp}two"],
             'empty string'              => ['', ''],
         ];
     }
 
     // -------------------------------------------------------------------------
-    // fixOrdinalSpacing
+    // fixTrailingNbsp
     // -------------------------------------------------------------------------
 
-    /**
-     * @dataProvider ordinalProvider
-     */
-    #[DataProvider('ordinalProvider')]
-    public function testFixOrdinalSpacing(string $input, string $expected): void
+    #[DataProvider('trailingNbspProvider')]
+    public function testFixTrailingNbsp(string $input, string $expected): void
     {
-        self::assertSame($expected, Proofreader::fixOrdinalSpacing($input));
+        self::assertSame($expected, Proofreader::fixTrailingNbsp($input));
     }
 
     public static function ordinalProvider(): array
@@ -339,16 +311,26 @@ final class ProofreaderTest extends TestCase
         $thinNbsp = "\u{202F}";
 
         return [
-            '1-digit ordinal'           => ["3. January", "3.{$thinNbsp}January"],
-            '2-digit ordinal'           => ["21. century", "21.{$thinNbsp}century"],
-            '3-digit ordinal'           => ["100. item", "100.{$thinNbsp}item"],
+            '1-digit ordinal'           => ['3. January', "3.{$thinNbsp}January"],
+            '2-digit ordinal'           => ['21. century', "21.{$thinNbsp}century"],
+            '3-digit ordinal'           => ['100. item', "100.{$thinNbsp}item"],
             '4-digit unchanged'         => ['1000. item', '1000. item'],
             'tab separator'             => ["3.\tJanuary", "3.{$thinNbsp}January"],
-            'multiple spaces'           => ["3.   January", "3.{$thinNbsp}January"],
+            'multiple spaces'           => ['3.   January', "3.{$thinNbsp}January"],
             'no following letter'       => ['3. ', '3. '],
             'already thin-nbsp'         => ["3.{$thinNbsp}January", "3.{$thinNbsp}January"],
             'sentence period unchanged' => ['Hello. World', 'Hello. World'],
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // fixOrdinalSpacing
+    // -------------------------------------------------------------------------
+
+    #[DataProvider('ordinalProvider')]
+    public function testFixOrdinalSpacing(string $input, string $expected): void
+    {
+        self::assertSame($expected, Proofreader::fixOrdinalSpacing($input));
     }
 
     // -------------------------------------------------------------------------
@@ -600,7 +582,7 @@ final class ProofreaderTest extends TestCase
 
         $result = Proofreader::fixFields($fields, $blueprint, ['ellipsis', 'dashes']);
 
-        self::assertSame(['Award…', '2020 – 2021'], \Kirby\Data\Yaml::decode($result['awards']));
+        self::assertSame(['Award…', '2020 – 2021'], Yaml::decode($result['awards']));
     }
 
     public function testReviewFieldsReturnsEntriesSuggestions(): void
