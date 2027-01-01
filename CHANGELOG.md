@@ -1,3 +1,9 @@
+# [2.1.0](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.5...v2.1.0) (2027-01-01)
+
+### Features
+
+* **currencies:** recognize more currencies and forms of prices ([1d7677e](https://github.com/grommasdietz/kirby-proofreader/commit/1d7677edcffa75a2955dc6b3b856c7e049f2c8ad))
+
 ## [2.0.5](https://github.com/grommasdietz/kirby-proofreader/compare/v2.0.4...v2.0.5) (2026-12-24)
 
 ### Bug Fixes
