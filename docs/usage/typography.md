@@ -178,9 +178,15 @@ Other languages retain their numeric spelling unless `decimal.currency` is
 configured in their `smartypants` profile (`','` or `'.'`). Regional definitions
 can override this choice, for example `de-CH` with `decimal.currency => '.'`.
 
-The rule recognizes currency symbols (including HTML entities) and the codes
-EUR, USD, GBP, CHF, JPY, CAD and AUD. It preserves prefix/suffix order, compact
-prefixes such as `$12.50`, authored precision and whole amounts. Only clear
+The rule recognizes currency symbols (including HTML entities), signs such as
+`US$`, `SFr.`, `kr`, `zł` and `Kč`, and about 35 common codes such as EUR, USD,
+GBP, CHF, SEK and PLN. Codes that are also words in capital letters, such as TOP
+or TRY, are left out. So is `Fr.`, because `Fr. 20.11.` is a Friday in German.
+Names such as `20 Euro` stay as they are.
+
+Amounts may have Swiss groups (`1’000`), a dash instead of cents (`20.–`) or a
+second amount after a slash (`10/8 €`). The rule preserves prefix/suffix order,
+compact prefixes such as `$12.50`, authored precision and whole amounts. Only clear
 one- or two-digit fractions are converted. A lone three-digit group is kept
 because its meaning is ambiguous. Bare numbers, dates and numeric fields are
 not localized by this rule. Use structured values for calculations.

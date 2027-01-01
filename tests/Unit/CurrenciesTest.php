@@ -39,6 +39,19 @@ final class CurrenciesTest extends TestCase
             ['1.23.45 €', "1.23.45\u{202F}€", 'de'],
             ['17.11.2026 2026-11-17 12.50 1,234 20&deg;', '17.11.2026 2026-11-17 12.50 1,234 20&deg;', 'de'],
             ['SKU-12.50€ https://example.com/12.50€', 'SKU-12.50€ https://example.com/12.50€', 'de'],
+            ['https://example.com/20EUR', 'https://example.com/20EUR', 'de'],
+            ['100 SEK, 20 DKK, PLN 5', "100\u{202F}SEK, 20\u{202F}DKK, PLN\u{202F}5", 'de'],
+            ['100 zł, 20 Kč, 50 kr', "100\u{202F}zł, 20\u{202F}Kč, 50\u{202F}kr", 'de'],
+            ['US$ 12.50 and US$12', "US$\u{202F}12.50 and US$12", 'en'],
+            ['SFr. 20', "SFr.\u{202F}20", 'de'],
+            // Fridays and words in capital letters
+            ['Fr. 20.11. Fr. 20 Uhr', 'Fr. 20.11. Fr. 20 Uhr', 'de'],
+            ['DIE 50 TOP KÜNSTLER', 'DIE 50 TOP KÜNSTLER', 'de'],
+            // Without cents, the dash stays as it was written
+            ['20,– € und 20,- €', "20,–\u{202F}€ und 20,-\u{202F}€", 'de'],
+            ['20.- CHF, CHF 20.–', "20.-\u{202F}CHF, CHF\u{202F}20.–", 'de'],
+            ["1’000.50 CHF und 1'000 CHF", "1’000.50\u{202F}CHF und 1'000\u{202F}CHF", 'de'],
+            ['10/8 €, 10€/8€, 12 €/m²', "10/8\u{202F}€, 10\u{202F}€/8\u{202F}€, 12\u{202F}€/m²", 'de'],
         ];
     }
 

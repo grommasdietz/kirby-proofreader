@@ -49,6 +49,13 @@ final class Proofreader
     private const APOSTROPHE = '’';
 
     /**
+     * Currency codes and signs made of letters. Codes that are also words in
+     * capital letters, such as TOP or TRY, are missing. So is `Fr.`, because
+     * `Fr. 20.11.` is a Friday.
+     */
+    private const CURRENCY_NAMES = 'EUR|USD|GBP|CHF|JPY|CAD|AUD|NZD|SEK|NOK|DKK|ISK|PLN|CZK|HUF|RON|BGN|RSD|UAH|RUB|ILS|AED|SAR|EGP|ZAR|CNY|HKD|TWD|KRW|SGD|THB|INR|BRL|MXN|ARS|CLP|SFr\.|Kč|zł|kr';
+
+    /**
      * Fallback map for common Latin decomposed sequences when ext-intl or the
      * Symfony normalizer polyfill is unavailable.
      *
@@ -714,9 +721,11 @@ final class Proofreader
     private static function currencyChanges(string $text, string|null $language): array
     {
         $gap = '(?:[\p{Zs}\t]|&(?:nbsp|thinsp|hairsp);|&#(?:0*(?:160|8239|8201|8202)|x0*(?:a0|202f|2009|200a));)*';
-        $currency = '(?:\p{Sc}|(?i:&(?:euro|pound|yen|cent|curren|dollar);|&#(?:0*(?:36|162|163|164|165|8364)|x0*(?:24|a2|a3|a4|a5|20ac));)|EUR|USD|GBP|CHF|JPY|CAD|AUD)';
-        $number = '[+−-]?\d+(?:[.,]\d+)*';
-        $pattern = '~(?<![\p{L}\p{N}_/.,+-])(?:(?<prefix>' . $currency . ')(?<prefixGap>' . $gap . ')(?<prefixNumber>' . $number . ')|(?<suffixNumber>' . $number . ')(?<suffixGap>' . $gap . ')(?<suffix>' . $currency . '))(?![\p{L}\p{N}_/]|[.,]\d)~u';
+        $currency = '(?:\p{Sc}|(?i:&(?:euro|pound|yen|cent|curren|dollar);|&#(?:0*(?:36|162|163|164|165|8364)|x0*(?:24|a2|a3|a4|a5|20ac));)|[A-Z]{1,2}\$|' . self::CURRENCY_NAMES . ')';
+        // Also `1’000`, and `20.–` or `20,-` without cents
+        $number = '[+−-]?\d+(?:[\'’]\d{3})*(?:[.,]\d+)*(?:[.,][–—-]{1,2})?';
+        // After a slash only in `10/8 €` or `10 €/8 €`, not in an address
+        $pattern = '~(?<![\p{L}\p{N}_.,+\'’-])(?<!(?<![\d\p{Sc}])/)(?:(?<prefix>' . $currency . ')(?<prefixGap>' . $gap . ')(?<prefixNumber>' . $number . ')|(?<suffixNumber>' . $number . ')(?<suffixGap>' . $gap . ')(?<suffix>' . $currency . '))(?![\p{L}\p{N}_]|[.,]\d)~u';
         preg_match_all($pattern, $text, $matches, PREG_SET_ORDER | PREG_OFFSET_CAPTURE | PREG_UNMATCHED_AS_NULL);
         $changes = [];
         foreach ($matches as $match) {
@@ -729,7 +738,7 @@ final class Proofreader
             if (!is_string($symbol)) {
                 continue;
             }
-            if (preg_match('/^\p{Sc}$/u', html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== 1 && !in_array($symbol, ['EUR', 'USD', 'GBP', 'CHF', 'JPY', 'CAD', 'AUD'], true)) {
+            if (preg_match('/^(?:[A-Z]{0,2}\p{Sc}|' . self::CURRENCY_NAMES . ')$/u', html_entity_decode($symbol, ENT_QUOTES | ENT_HTML5, 'UTF-8')) !== 1) {
                 continue;
             }
             if (self::isProtectedOffset($text, $offset) || self::isProtectedOffset($text, $offset + strlen($price) - 1)) {
